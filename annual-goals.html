@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>เป้าหมายประจำปี | HM·RO 5Y</title>
+<script>
+// ใช้การเข้าสู่ระบบร่วมกับหน้าแผน 5 ปี: ยังไม่เข้าระบบ → ไปหน้าแผนก่อน แล้วค่อยกลับมา
+if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.getItem('hmro-sso-session') !== 'true') {
+  sessionStorage.setItem('hmro-next', `annual-goals.html${location.hash}`);
+  location.replace('index.html');
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/annual.css">
+</head>
+<body>
+<nav class="bar">
+  <div class="wrap bar-inner">
+    <a class="brand" href="index.html">HM<span>·</span>RO <b>5Y</b></a>
+    <div class="bar-links">
+      <a href="index.html#timeline">← แผน 5 ปี</a>
+      <span class="sync" id="sync" role="status">บันทึกในเครื่องนี้</span>
+      <button type="button" class="text-button" id="logout">ออกจากระบบ</button>
+    </div>
+  </div>
+</nav>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <img class="crest" src="assets/crest-arms.png" alt="ตราสัญลักษณ์" width="150" height="166">
+    <div class="top-text">
+      <h1>เป้าหมาย พ.ศ. <span id="year-title"></span></h1>
+      <p id="year-summary"></p>
+      <div class="years" id="years" role="group" aria-label="เลือกปี"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="close">
+    <h2>ปิดปี <span data-prev-year></span></h2>
+    <p class="lead">เคลียร์ของเก่าก่อน แล้วค่อยตั้งเรื่องใหม่ เขียนสั้น ๆ ก็พอ</p>
+    <div class="three">
+      <label>อะไรดีและอยากทำต่อ<textarea data-reset="good" rows="3"></textarea></label>
+      <label>อะไรกินพลัง<textarea data-reset="drain" rows="3"></textarea></label>
+      <label>อะไรค้างคาใจ<textarea data-reset="pending" rows="3"></textarea></label>
+    </div>
+    <h3>เรื่องที่ค้าง</h3>
+    <div id="leftovers"></div>
+    <div class="row">
+      <button type="button" class="button" id="add-leftover">เพิ่มเรื่องที่ค้าง</button>
+      <button type="button" class="button" id="pull-leftovers" hidden></button>
+    </div>
+    <fieldset class="checks" id="clear"><legend>เคลียร์ของที่เห็นทุกวัน</legend></fieldset>
+  </section>
+
+  <section id="goals">
+    <h2>เป้าหมายปี <span data-year></span></h2>
+    <p class="lead">ติดดาวเรื่องหลัก 2–3 เรื่อง ที่เหลือเป็นเป้าหมายอื่น</p>
+    <div class="areas" id="areas"></div>
+    <div id="goal-list"></div>
+    <button type="button" class="button primary" id="add-goal">เพิ่มเป้าหมาย</button>
+    <details class="plan" id="plan" hidden>
+      <summary>ดึงจากแผน 5 ปี</summary>
+      <p id="plan-theme"></p>
+      <ul id="plan-goals"></ul>
+    </details>
+  </section>
+
+  <section id="rhythm">
+    <h2>ทำให้ไม่หลุดกลางทาง</h2>
+    <label>นิสัยเดียวของเดือนมกราคม<input id="habit" placeholder="เล็กจนวันที่เหนื่อยก็ยังทำได้"></label>
+    <div class="days" id="days" role="group" aria-label="วันที่ทำได้ในเดือนมกราคม"></div>
+    <p class="hint" id="habit-count"></p>
+    <h3>ทบทวนเดือนละครั้ง ครั้งละ 15 นาที</h3>
+    <div id="monthly"></div>
+  </section>
+
+  <section id="decree">
+    <h2>ร่างพระบรมราชโองการ</h2>
+    <p class="lead">แก้ได้ทุกบรรทัด <code>{ปี}</code> และ <code>{วันที่}</code> จะเปลี่ยนเป็นค่าของปีนั้นให้เอง</p>
+    <div class="two">
+      <div class="fields">
+        <label>วันที่ประกาศ<input type="date" id="date"></label>
+        <label>ข้อความหน้าปก<textarea data-doc="coverTitle" rows="2"></textarea></label>
+        <label>หัวประกาศ<textarea data-doc="heading" rows="2"></textarea></label>
+        <label>เรื่อง<input data-doc="subject"></label>
+        <label>พระนามใต้หัวประกาศ<textarea data-doc="issuer" rows="2"></textarea></label>
+        <label>เนื้อความ (ขึ้นบรรทัดใหม่ = ย่อหน้าใหม่)<textarea data-doc="body" rows="9"></textarea></label>
+        <label>บรรทัดลงวันที่<input data-doc="closing"></label>
+      </div>
+      <div class="fields">
+        <label>ผู้ลงนาม<input data-doc="signer"></label>
+        <div class="signature" data-signature="main"></div>
+        <label>คำนำหน้าผู้รับสนอง<input data-doc="counterLabel"></label>
+        <label>ผู้รับสนอง (เว้นว่าง = ไม่แสดง)<input data-doc="counterSigner"></label>
+        <div class="signature" data-signature="counter"></div>
+        <div class="row">
+          <button type="button" class="button" id="save-template">ใช้ข้อความนี้กับปีต่อ ๆ ไป</button>
+          <button type="button" class="button" id="reset-doc">คืนข้อความมาตรฐาน</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="export">
+    <h2>ออกเอกสาร</h2>
+    <div class="checks">
+      <label><input type="checkbox" id="opt-results"> แสดงผลการดำเนินงาน (เครื่องหมายสีแดง)</label>
+      <label><input type="checkbox" id="opt-sign" checked> ลงลายเซ็นทุกส่วนของเอกสาร</label>
+      <label><input type="checkbox" id="opt-journal"> แนบบันทึกปิดปีและทบทวนรายเดือน</label>
+    </div>
+    <div class="row">
+      <button type="button" class="button primary" id="download">ดาวน์โหลด PDF</button>
+      <button type="button" class="button" id="open">เปิดดู PDF</button>
+    </div>
+    <p class="hint" id="export-status" role="status"></p>
+    <h3>ข้อมูลสำรอง</h3>
+    <div class="row">
+      <button type="button" class="button" id="backup">บันทึกไฟล์สำรอง</button>
+      <label class="button">นำเข้าไฟล์สำรอง<input type="file" id="restore" accept=".json,application/json"></label>
+      <button type="button" class="button danger" id="delete-year">ลบปี <span data-year></span></button>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="vendor/pdfkit.standalone.js"></script>
+<script src="js/annual-model.js"></script>
+<script src="js/annual-pdf.js"></script>
+<script src="js/annual-app.js"></script>
+</body>
+</html>
