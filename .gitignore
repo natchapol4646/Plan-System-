@@ -1,6 +1,7 @@
 # repo นี้เป็นสาธารณะ: ไฟล์เหล่านี้มีข้อมูลส่วนตัว/รหัส ให้อยู่เฉพาะชุดที่นำขึ้นเว็บ
 /index.html
 /firebase-config.js
+/systems-config.js
 *.pdf
 *-สำรอง.json
 *-ชุดเป้าหมาย.json

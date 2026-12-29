@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>ระบบติดตามเป้าหมายประจำปี</title>
+<title>HMPMS | เป้าหมายประจำปี</title>
 <script>
 // ใช้การเข้าสู่ระบบร่วมกับหน้าแผน 5 ปี: ยังไม่เข้าระบบ → ไปหน้าแผนก่อน แล้วค่อยกลับมา
 if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.getItem('hmro-sso-session') !== 'true') {
@@ -16,17 +16,20 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/annual.css">
+<link rel="stylesheet" href="css/sysbar.css">
 </head>
 <body>
+<div class="sysbar" id="sysbar"></div>
+<script src="systems-config.js"></script>
+<script src="js/systems.js"></script>
 <header class="top">
   <div class="wrap top-inner">
     <a class="identity" id="home" href="#">
       <img class="crest" src="assets/crest-arms.png" alt="ตราสัญลักษณ์" width="64" height="71">
-      <span><strong>ระบบติดตามเป้าหมายประจำปี</strong><small>HM·RO 5Y</small></span>
+      <span><strong>ระบบติดตามเป้าหมายประจำปี</strong><small>HMPMS</small></span>
     </a>
     <div class="top-tools">
       <label class="year-pick">ปี พ.ศ.<select id="year-select"></select></label>
-      <a href="index.html#timeline">แผน 5 ปี</a>
       <button type="button" class="text-button" id="logout">ออกจากระบบ</button>
     </div>
   </div>
@@ -159,6 +162,9 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
     </div>
   </section>
 </main>
+<footer class="credit">HMRO PLAN MONITORING SYSTEM: HMPMS<br>
+พัฒนาโดยสำนักงานดิจิทัลราชสำนัก<br>
+Office of the Digital Affairs, HMRO ALL RIGHTS RESERVED</footer>
 
 <div class="toast" id="toast" role="status" hidden></div>
 

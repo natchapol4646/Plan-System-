@@ -38,6 +38,8 @@ button,input,textarea,select { font:inherit; color:inherit }
 .news li { padding:.5rem 0; border-top:1px solid var(--line) }
 .news a { color:var(--ink) }
 
+.credit { margin-top:3rem; padding:1.2rem 1rem; text-align:center; font-size:.9rem; color:#dbe7f6; background:var(--deep) }
+
 .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:#fff }
 .grid { border-collapse:collapse; width:100%; font-size:.9rem }
 .grid th,.grid td { border:1px solid var(--line); padding:.25rem }

@@ -1,4 +1,6 @@
-# ระบบเป้าหมายประจำปี
+# HMRO PLAN MONITORING SYSTEM: HMPMS
+
+ระบบเป้าหมายประจำปี พัฒนาโดยสำนักงานดิจิทัลราชสำนัก (Office of the Digital Affairs, HMRO)
 
 ต่อยอดจากเว็บแผน 5 ปี (`index.html`) ซึ่งเป็นแกนกลาง: ใช้การเข้าสู่ระบบ บัญชีคลาวด์ และเป้าหมายเชิงยุทธศาสตร์ชุดเดียวกัน
 
@@ -22,6 +24,7 @@
 
 - `index.html` หน้าแผน 5 ปี (ถ้าไม่มี จะเข้าสู่ระบบและดึงแผนไม่ได้)
 - `firebase-config.js` กำหนด `window.HMRO_FIREBASE_CONFIG` (ถ้าไม่มี จะบันทึกเฉพาะในเครื่อง)
+- `systems-config.js` รายชื่อระบบอื่นบนแถบด้านบน `window.HMRO_SYSTEMS = [{ name, url }]` (ถ้าไม่มี จะมีเฉพาะสองหน้าในระบบนี้)
 
 ข้อมูลเก็บใน `localStorage` คีย์ `hmro-annual-goals` และ Firestore `users/{uid}/fiveYearPlanData/annualGoals`
 

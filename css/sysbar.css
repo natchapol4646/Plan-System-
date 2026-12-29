@@ -1,0 +1,15 @@
+html { scroll-padding-top:2.4rem }
+.sysbar { background:#1b3a63; color:#fff; font-family:'Sarabun',sans-serif; font-size:.88rem; line-height:1.5 }
+.sysbar-inner { display:flex; align-items:center; justify-content:space-between; gap:0 1.5rem }
+.sysbar strong { white-space:nowrap; letter-spacing:.02em }
+.sysbar-links { display:flex; overflow-x:auto }
+.sysbar-links a { color:#dbe7f6; text-decoration:none; white-space:nowrap; padding:.45rem .85rem }
+.sysbar-links a:hover { color:#fff; text-decoration:underline }
+.sysbar-links a[aria-current] { color:#fff; font-weight:700; background:#2b5488 }
+.sysbar-links a:focus-visible { outline:2px solid #fff; outline-offset:-3px }
+nav > .sysbar { margin:-.8rem 0 .8rem }
+@media(max-width:760px) {
+  .sysbar-inner { flex-direction:column; align-items:stretch; padding-top:.35rem }
+  .sysbar strong { font-size:.8rem }
+  .sysbar-links { margin:0 -.85rem }
+}
