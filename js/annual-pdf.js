@@ -208,6 +208,64 @@ const AnnualPdf = (() => {
       cornerSignature();
     }
 
+    // ---------- ตารางแผน/ผลรายไตรมาส (แนวนอน) ----------
+    if (options.includeQuarters && goals.length) {
+      const wide = { width: PAGE.height, height: PAGE.width, side: 25, top: 50, bottom: 40 };
+      const columns = [22, 136, 74, 44, ...Array(8).fill(46), 54, 54, 40];
+      const show = (value) => (value === null ? '–' : value.toLocaleString('th-TH', { maximumFractionDigits: 2 }));
+      const lineHeight = 15;
+      let top = 0;
+      const row = (cells, { bold = false, fillColor = '', spans = [] } = {}) => {
+        setFont(12, bold);
+        const widths = [];
+        let at = 0;
+        cells.forEach((_, index) => {
+          const span = spans[index] || 1;
+          widths.push(columns.slice(at, at + span).reduce((sum, value) => sum + value, 0));
+          at += span;
+        });
+        const lines = cells.map((cell, index) => (
+          !bold && index > 3 ? [cell] : M.wrapText(cell, widths[index] - 6, measure)));
+        const height = Math.max(...lines.map((list) => list.length)) * lineHeight + 7;
+        if (top + height > wide.height - wide.bottom) { header(); setFont(12, bold); }
+        let x = wide.side;
+        lines.forEach((list, index) => {
+          const width = widths[index];
+          if (fillColor) pdf.rect(x, top, width, height).fill(fillColor);
+          pdf.rect(x, top, width, height).lineWidth(0.5).stroke('#7f8fa6');
+          pdf.fillColor('#000').fontSize(12);
+          list.forEach((line, number) => {
+            // ตัวเลขห้ามขึ้นบรรทัดใหม่ ถ้ายาวเกินช่องให้ย่อขนาดแทน
+            if (measure(line) > width - 5) pdf.fontSize(12 * ((width - 5) / measure(line)));
+            const offset = bold || index === 0 ? (width - measure(line)) / 2 : index > 3 ? width - 3 - measure(line) : 3;
+            pdf.text(line, x + offset, top + 2 + number * lineHeight, { lineBreak: false });
+          });
+          x += width;
+        });
+        top += height;
+      };
+      function header() {
+        pdf.addPage({ size: 'A4', layout: 'landscape', margin: 0 });
+        top = wide.top;
+        setFont(18, true);
+        const title = `แผน/ผลการดำเนินงานรายไตรมาส พ.ศ. ${entry.year}`;
+        pdf.text(title, (wide.width - measure(title)) / 2, top, { lineBreak: false });
+        top += 32;
+        const style = { bold: true, fillColor: '#e3eefb' };
+        row(['', '', '', '', 'ไตรมาส 1', 'ไตรมาส 2', 'ไตรมาส 3', 'ไตรมาส 4', 'ทั้งปี'], { ...style, spans: [1, 1, 1, 1, 2, 2, 2, 2, 3] });
+        row(['ที่', 'เป้าหมาย', 'ตัวชี้วัด', 'หน่วยนับ', ...Array(5).fill(['แผน', 'ผล']).flat(), 'ร้อยละ'], style);
+      }
+      header();
+      goals.forEach((goal, index) => {
+        const sum = M.yearTotals(goal);
+        row([
+          String(index + 1), goal.text.trim(), goal.indicator.trim(), goal.unit.trim(),
+          ...[0, 1, 2, 3].flatMap((quarter) => [show(M.toNumber(goal.targets[quarter])), show(M.toNumber(goal.actuals[quarter]))]),
+          show(sum.target), show(sum.actual), show(sum.percent),
+        ]);
+      });
+    }
+
     // ---------- บันทึกส่วนตัว (เลือกแนบ) ----------
     if (options.includeJournal) {
       const { reset, rhythm } = entry;

@@ -59,6 +59,7 @@
   const str = (value) => (typeof value === 'string' ? value : '');
   const isYear = (value) => /^2[4-9]\d\d$/.test(String(value));
   const isDate = (value) => /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value);
+  const four = (list) => [0, 1, 2, 3].map((index) => str(list?.[index]));
   const newId = () => Math.random().toString(36).slice(2, 10);
 
   function normalizeDoc(raw, base = DEFAULT_DOC) {
@@ -81,6 +82,11 @@
       status: Object.hasOwn(STATUSES, fields.status) ? fields.status : 'todo',
       result: str(fields.result),
       detail: str(fields.detail),
+      indicator: str(fields.indicator),
+      unit: str(fields.unit),
+      mode: fields.mode === 'last' ? 'last' : 'sum',
+      targets: four(fields.targets),
+      actuals: four(fields.actuals),
     };
   }
 
@@ -190,6 +196,53 @@
     return { total: goals.length, done, percent: goals.length ? Math.round((done / goals.length) * 100) : 0 };
   }
 
+  // '' = ยังไม่กรอก ซึ่งต่างจาก 0
+  function toNumber(text) {
+    const clean = text.replace(/[,\s]/g, '');
+    return /^-?\d+(\.\d+)?$/.test(clean) ? Number(clean) : null;
+  }
+
+  // แผน/ผลทั้งปี: แบบสะสมรวมทุกไตรมาส แบบค่าล่าสุดใช้ไตรมาสสุดท้ายที่กรอก และไม่คิดร้อยละ
+  function yearTotals(goal) {
+    const total = (list) => {
+      const values = list.map(toNumber).filter((value) => value !== null);
+      if (!values.length) return null;
+      return goal.mode === 'last' ? values[values.length - 1]
+        : Number(values.reduce((sum, value) => sum + value, 0).toFixed(6));
+    };
+    const target = total(goal.targets);
+    const actual = total(goal.actuals);
+    const percent = goal.mode === 'sum' && target > 0 && actual !== null ? Math.round((actual / target) * 1000) / 10 : null;
+    return { target, actual, percent };
+  }
+
+  // สิ่งที่ค้างบันทึก แสดงในหน้าเมนู
+  function reminders(entry, today = new Date()) {
+    const list = [];
+    const add = (view, text) => list.push({ view, text });
+    const goals = entry.goals.filter((goal) => goal.text.trim());
+    const thisYear = today.getFullYear() + 543;
+    const isPast = thisYear > entry.year;
+    const month = isPast ? 12 : thisYear === entry.year ? today.getMonth() : 0; // จำนวนเดือนที่จบแล้ว
+    if (!isPast) {
+      const undecided = entry.reset.leftovers.filter((item) => item.text.trim() && !item.decision).length;
+      if (undecided) add('close', `เรื่องค้างที่ยังไม่ตัดสินใจ ${undecided} เรื่อง`);
+      if (!goals.length) add('goals', 'ยังไม่ได้ตั้งเป้าหมาย');
+      else if (!goals.some((goal) => goal.main)) add('goals', 'ยังไม่ได้เลือกเรื่องหลัก');
+      const unplanned = goals.filter((goal) => goal.targets.every((value) => toNumber(value) === null)).length;
+      if (unplanned) add('quarters', `ยังไม่มีแผนรายไตรมาส ${unplanned} ข้อ`);
+    }
+    for (let quarter = 0; quarter < Math.floor(month / 3); quarter += 1) {
+      const missing = goals.filter((goal) => toNumber(goal.targets[quarter]) !== null && toNumber(goal.actuals[quarter]) === null).length;
+      if (missing) add('quarters', `ไตรมาส ${quarter + 1} ยังไม่ได้บันทึกผล ${missing} ข้อ`);
+    }
+    if (!isPast) {
+      const unreviewed = MONTHS.slice(0, month).filter((_, index) => !entry.rhythm.monthly[index].trim());
+      if (unreviewed.length) add('rhythm', `ยังไม่ได้ทบทวนเดือน${unreviewed.join(' ')}`);
+    }
+    return list;
+  }
+
   // เป้าหมายที่ไม่สำเร็จของปีก่อน กลายเป็น "เรื่องค้าง" ให้ตัดสินใจ ไม่ใช่เป้าหมายใหม่ทันที
   function unfinishedAsLeftovers(entry) {
     return entry.goals
@@ -286,6 +339,6 @@
 
   return {
     MONTHS, STATUSES, QUARTERS, AREAS, DECISIONS, CLEAR_ITEMS, MAX_MAIN, DEFAULT_DOC, isYear, newGoal, newYear, normalizeState, normalizeDoc, mergeStates,
-    activeYears, summarize, newLeftover, unfinishedAsLeftovers, orderedGoals, suggestedYear, thaiDate, fill, wrapText, readPlan,
+    activeYears, summarize, toNumber, yearTotals, reminders, newLeftover, unfinishedAsLeftovers, orderedGoals, suggestedYear, thaiDate, fill, wrapText, readPlan,
   };
 });

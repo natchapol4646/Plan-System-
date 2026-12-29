@@ -10,8 +10,19 @@
     life: 'กันเวลาให้คนสำคัญและการพักไว้ก่อนงานจะเต็ม',
   };
 
+  const VIEWS = [
+    ['close', 'ปิดปีเก่า', '3 คำถาม และตัดสินใจเรื่องที่ค้าง'],
+    ['goals', 'บันทึกเป้าหมาย', 'เลือกเรื่องหลัก 2–3 เรื่อง และบันทึกสถานะ'],
+    ['quarters', 'แผน/ผลรายไตรมาส', 'ตัวชี้วัด หน่วยนับ แผนและผลไตรมาส 1–4'],
+    ['rhythm', 'ทบทวนรายเดือน', 'นิสัยเดียวของมกราคม และบันทึกเดือนละครั้ง'],
+    ['decree', 'ร่างพระบรมราชโองการ', 'แก้ข้อความประกาศและลงลายเซ็น'],
+    ['export', 'ออกเอกสาร PDF', 'ฉบับประกาศ หรือฉบับแสดงผลการดำเนินงาน'],
+    ['data', 'ข้อมูลสำรอง', 'บันทึก นำเข้า หรือลบข้อมูล'],
+  ];
+
   let state = load();
   let current = null;
+  let view = 'menu';
   let plan = { themes: {}, goals: [] };
   let cloudRef = null;
   let cloudReady = false; // ห้ามเขียนขึ้นคลาวด์จนกว่าจะอ่านของเดิมมารวมก่อน
@@ -85,32 +96,107 @@
     persist();
   }
 
-  function show(year) {
+  const hashFor = (year, name) => `#${year}${name === 'menu' ? '' : `/${name}`}`;
+
+  function show(year, name = view) {
     current = String(year);
-    history.replaceState(null, '', `#${current}`);
+    view = VIEWS.some(([id]) => id === name) ? name : 'menu';
+    const hash = hashFor(current, view);
+    if (location.hash !== hash) history.replaceState(null, '', hash);
     render();
   }
 
   // ---------- หัวหน้าเว็บและปี ----------
   function renderHeader() {
     const total = M.summarize(entry());
-    $('year-title').textContent = current;
     const theme = plan.themes[current]?.theme;
     $('year-summary').textContent = [
       theme && `แผน 5 ปี: ${theme}`,
       total.total ? `สำเร็จ ${total.done} จาก ${total.total} ข้อ` : 'ยังไม่ได้ตั้งเป้าหมาย',
     ].filter(Boolean).join(' · ');
-    $('years').replaceChildren(
-      ...M.activeYears(state).map((item) => {
-        const sum = M.summarize(item);
-        return el('button', {
-          type: 'button',
-          'aria-pressed': String(String(item.year) === current),
-          onclick: () => show(item.year),
-        }, String(item.year), el('small', { textContent: `${sum.done}/${sum.total}` }));
-      }),
-      el('button', { type: 'button', textContent: '+ ปีอื่น', onclick: askYear }),
-    );
+    const select = $('year-select');
+    select.replaceChildren();
+    options(select, [
+      ...M.activeYears(state).reverse().map((item) => [String(item.year), String(item.year)]),
+      ['add', 'เพิ่มปี…'],
+    ], current);
+    select.value = current;
+    const todo = M.reminders(entry());
+    $('reminders').replaceChildren(...(todo.length
+      ? todo.map((item) => el('li', {}, el('a', { href: hashFor(current, item.view), textContent: item.text })))
+      : [el('li', { className: 'hint', textContent: 'ไม่มีรายการค้าง' })]));
+  }
+
+  function renderView() {
+    const label = VIEWS.find(([id]) => id === view)?.[1];
+    document.querySelectorAll('main > section').forEach((section) => { section.hidden = section.id !== view; });
+    $('home').href = hashFor(current, 'menu');
+    $('crumb').replaceChildren(...(label
+      ? [el('a', { href: hashFor(current, 'menu'), textContent: 'เมนู' }), ` / ${label}`]
+      : ['เมนู']));
+    $('menu-grid').replaceChildren(...VIEWS.map(([id, title, hint]) => el('a', { href: hashFor(current, id) },
+      el('strong', { textContent: title }), el('small', { textContent: hint }))));
+    document.querySelectorAll('.goal-line textarea, .month textarea').forEach(grow);
+  }
+
+  // ---------- แผน/ผลรายไตรมาส ----------
+  const number = (value) => (value === null ? '–' : value.toLocaleString('th-TH', { maximumFractionDigits: 2 }));
+
+  function renderQuarters() {
+    const goals = M.orderedGoals(entry());
+    const head = el('thead', {},
+      el('tr', {},
+        ...[['ที่', 'n'], ['เป้าหมาย', 'name'], ['ตัวชี้วัด', 'text'], ['หน่วยนับ', 'unit'], ['วิธีรวม', 'mode']]
+          .map(([text, className]) => el('th', { textContent: text, rowSpan: 2, className })),
+        ...[1, 2, 3, 4].map((quarter) => el('th', { textContent: `ไตรมาส ${quarter}`, colSpan: 2 })),
+        el('th', { textContent: 'ทั้งปี', colSpan: 3 })),
+      el('tr', {}, ...[1, 2, 3, 4, 5].flatMap(() => ['แผน', 'ผล']).concat('ร้อยละ').map((text) => el('th', { textContent: text }))));
+    const body = el('tbody', {}, ...goals.map((goal, index) => {
+      const totals = ['target', 'actual', 'percent'].map((key) => el('td', { className: 'total', data: { key } }));
+      const refresh = () => {
+        const sum = M.yearTotals(goal);
+        totals.forEach((cell) => { cell.textContent = number(sum[cell.dataset.key]); });
+      };
+      const text = (field, label) => el('td', {}, el('input', {
+        value: goal[field], 'aria-label': `${label} ข้อ ${index + 1}`,
+        oninput: (event) => { goal[field] = event.target.value; touch(); },
+      }));
+      const cell = (list, label, quarter) => {
+        const input = el('input', {
+          value: goal[list][quarter], inputMode: 'decimal', className: 'number',
+          'aria-label': `${label}ไตรมาส ${quarter + 1} ข้อ ${index + 1}`,
+          oninput: () => {
+            goal[list][quarter] = input.value.trim();
+            check();
+            touch();
+            refresh();
+          },
+        });
+        const check = () => {
+          const bad = Boolean(input.value.trim()) && M.toNumber(input.value) === null;
+          input.setAttribute('aria-invalid', String(bad));
+          input.title = bad ? 'ใส่เฉพาะตัวเลข' : '';
+        };
+        check();
+        return el('td', { className: list === 'actuals' ? 'actual' : '' }, input);
+      };
+      refresh();
+      return el('tr', {},
+        el('td', { textContent: String(index + 1), className: 'n' }),
+        el('td', { textContent: `${goal.main ? '★ ' : ''}${goal.text}`, className: 'name' }),
+        text('indicator', 'ตัวชี้วัด'), text('unit', 'หน่วยนับ'),
+        el('td', {}, options(el('select', {
+          'aria-label': `วิธีรวม ข้อ ${index + 1}`,
+          onchange: (event) => { goal.mode = event.target.value; touch(); refresh(); },
+        }), [['sum', 'สะสม'], ['last', 'ค่าล่าสุด']], goal.mode)),
+        ...[0, 1, 2, 3].flatMap((quarter) => [cell('targets', 'แผน', quarter), cell('actuals', 'ผล', quarter)]),
+        ...totals);
+    }));
+    if (!goals.length) {
+      body.append(el('tr', {}, el('td', { colSpan: 16 },
+        el('a', { href: hashFor(current, 'goals'), textContent: 'ยังไม่มีเป้าหมาย ไปบันทึกเป้าหมายก่อน' }))));
+    }
+    $('quarter-table').replaceChildren(head, body);
   }
 
   function askYear() {
@@ -434,9 +520,15 @@
     renderRhythm();
     renderDoc();
     renderSignatures();
+    renderQuarters();
+    renderView();
   }
 
   // ---------- เหตุการณ์คงที่ ----------
+  $('year-select').addEventListener('change', (event) => {
+    if (event.target.value === 'add') { event.target.value = current; askYear(); } else show(event.target.value);
+  });
+  addEventListener('hashchange', () => { start(); scrollTo(0, 0); });
   document.querySelectorAll('[data-reset]').forEach((field) => {
     field.addEventListener('input', () => { entry().reset[field.dataset.reset] = field.value; touch(); });
   });
@@ -469,6 +561,7 @@
     if (!confirm(`ลบข้อมูลปี ${current} ทั้งหมด? การลบจะมีผลกับทุกเครื่องที่ซิงค์`)) return;
     state.years[current] = { year: Number(current), deleted: true, updatedAt: Date.now() };
     persist();
+    history.replaceState(null, '', '#');
     start();
   });
   $('logout').addEventListener('click', () => {
@@ -492,6 +585,7 @@
       const blob = await AnnualPdf.build(entry(), state.settings.signatures, {
         showResults: $('opt-results').checked,
         signEveryPage: $('opt-sign').checked,
+        includeQuarters: $('opt-quarters').checked,
         includeJournal: $('opt-journal').checked,
       });
       deliver(blob);
@@ -616,20 +710,20 @@
   // ---------- เริ่ม ----------
   function start() {
     const suggested = String(M.suggestedYear());
-    const wanted = location.hash.slice(1);
+    const [wanted, name = 'menu'] = location.hash.slice(1).split('/');
     const exists = (year) => state.years[year] && !state.years[year].deleted;
-    if (exists(wanted)) { show(wanted); return; }
+    if (exists(wanted)) { show(wanted, name); return; }
     // ลิงก์จากการ์ดปีในแผน 5 ปี: ยังไม่มีปีนั้นก็สร้างให้ เว้นแต่เพิ่งถูกลบ
-    if (M.isYear(wanted) && !state.years[wanted]) { openBlank(wanted); return; }
+    if (M.isYear(wanted) && !state.years[wanted]) { openBlank(wanted, name); return; }
     if (exists(suggested)) { show(suggested); return; }
     const years = M.activeYears(state);
     if (years.length) show(years[years.length - 1].year); else openBlank(suggested);
   }
 
   // ปีเปล่าใช้ updatedAt = 0 เพื่อไม่ให้ทับข้อมูลจริงที่อยู่บนคลาวด์ ยกเว้นปีที่เพิ่งลบ ซึ่งต้องใหม่กว่าการลบ
-  function openBlank(year) {
+  function openBlank(year, name) {
     state.years[year] = M.newYear(year, state.settings.template, state.years[year] ? Date.now() : 0);
-    show(year);
+    show(year, name);
   }
 
   start();

@@ -1,40 +1,61 @@
 :root {
-  --ink:#1f2926; --deep:#173b38; --teal:#176b68; --mint:#dcefeb; --coral:#b9503a; --gold:#d7a43d;
-  --paper:#fffdf8; --line:#d3d1c5; --muted:#5d6662;
+  --ink:#1d2733; --deep:#1b3a63; --teal:#1f66b8; --mint:#e3eefb; --coral:#b9402f; --gold:#d7a43d; --blue:#3c89e8;
+  --paper:#f6f8fb; --line:#c9d6e6; --muted:#566373;
 }
 * { box-sizing:border-box; margin:0 }
 [hidden] { display:none !important }
 body { font-family:'Sarabun',sans-serif; background:var(--paper); color:var(--ink); line-height:1.7; font-size:16px }
-h1,h2 { font-family:'Chonburi',serif; font-weight:400; line-height:1.4; color:var(--deep) }
-.wrap { width:min(1040px,calc(100% - 32px)); margin:auto }
+h1,h2 { line-height:1.4; color:var(--deep) }
+.wrap { width:min(1180px,calc(100% - 32px)); margin:auto }
 button,input,textarea,select { font:inherit; color:inherit }
 :focus-visible { outline:2px solid var(--teal); outline-offset:2px }
 
-.bar { position:sticky; top:0; z-index:10; background:var(--deep); color:#eef7f3; padding:.55rem 0 }
-.bar-inner,.bar-links { display:flex; align-items:center; justify-content:space-between; gap:.4rem 1.1rem; flex-wrap:wrap }
-.bar a { color:inherit; text-decoration:none }
-.bar a:hover,.text-button:hover { text-decoration:underline }
-.brand { font-family:'Chonburi'; font-size:1.1rem }
-.brand span,.brand b { color:#f0a48f; font-weight:400 }
-.bar-links { font-size:.9rem }
-.sync { color:#b9d8cf }
-.text-button { background:none; border:0; padding:0; cursor:pointer }
+.top { background:#fff; border-bottom:3px solid var(--blue) }
+.top-inner,.crumb-inner { display:flex; align-items:center; justify-content:space-between; gap:.5rem 1.2rem; flex-wrap:wrap }
+.top-inner { padding:.7rem 0 }
+.identity { display:flex; align-items:center; gap:.9rem; color:var(--deep); text-decoration:none }
+.identity strong { display:block; font-size:1.25rem; line-height:1.4 }
+.identity small { color:var(--muted) }
+.crest { width:56px; height:auto }
+.top-tools { display:flex; align-items:center; gap:1.1rem; flex-wrap:wrap }
+.top-tools a,.text-button { color:var(--teal); text-decoration:none; background:none; border:0; padding:0; cursor:pointer }
+.top-tools a:hover,.text-button:hover,.crumb a:hover { text-decoration:underline }
+.year-pick { display:flex; align-items:center; gap:.5rem }
+.year-pick select { width:auto; font-weight:700 }
+.crumb { background:var(--mint); font-size:.92rem; padding:.35rem 0 }
+.crumb a { color:var(--teal) }
+.sync { color:var(--muted) }
 
-.top { padding:2.4rem 0 2rem; border-bottom:1px solid var(--line) }
-.top-inner { display:flex; align-items:center; gap:2.2rem }
-.crest { width:150px; height:auto; flex:none }
-.top h1 { font-size:clamp(1.8rem,5vw,3rem) }
-.top p { color:var(--muted) }
-.years { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1rem }
-.years button { border:1px solid var(--line); background:#fff; border-radius:4px; padding:.35rem .8rem; cursor:pointer }
-.years button small { color:var(--muted); margin-left:.35rem }
-.years button[aria-pressed=true] { background:var(--deep); border-color:var(--deep); color:#fff }
-.years button[aria-pressed=true] small { color:#b9d8cf }
+.menu-layout { display:grid; grid-template-columns:1fr 290px; gap:1.6rem; align-items:start }
+.menu-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:.8rem }
+.menu-grid a { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1.05rem 1.2rem; text-decoration:none; color:var(--ink) }
+.menu-grid a:hover { border-color:var(--blue); background:#f4f9ff }
+.menu-grid strong { display:block; font-size:1.1rem; color:var(--teal) }
+.menu-grid small { color:var(--muted); font-size:.92rem }
+.news { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1rem 1.2rem }
+.news h2 { margin:0 0 .5rem }
+.news ul { list-style:none; padding:0 }
+.news li { padding:.5rem 0; border-top:1px solid var(--line) }
+.news a { color:var(--ink) }
 
-section { padding:2.6rem 0; border-bottom:1px solid var(--line); scroll-margin-top:3rem }
-section:last-child { border:0 }
-section h2 { font-size:1.6rem }
-section h3 { font-size:1.05rem; margin:1.6rem 0 .6rem; color:var(--teal) }
+.table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:#fff }
+.grid { border-collapse:collapse; width:100%; font-size:.9rem }
+.grid th,.grid td { border:1px solid var(--line); padding:.25rem }
+.grid th { background:var(--mint); color:var(--deep) }
+.grid .n { width:2.2rem; text-align:center }
+.grid .name { min-width:10rem }
+.grid th.text { min-width:7rem }
+.grid th.unit { min-width:4rem }
+.grid th.mode { min-width:5.8rem }
+.grid input,.grid select { padding:.35rem .3rem !important; font-size:.9rem !important }
+.grid .number { min-width:3.6rem; text-align:right }
+.grid .actual { background:#f4f9ff }
+.grid .total { text-align:right; font-weight:700; white-space:nowrap; min-width:3.6rem }
+[aria-invalid=true] { border-color:var(--coral) !important; background:#fdebe6 !important }
+
+section { padding:1.8rem 0 3rem }
+section h1 { font-size:1.6rem }
+section h2 { font-size:1.05rem; margin:1.6rem 0 .6rem; color:var(--teal) }
 .lead,.hint { color:var(--muted) }
 .lead { margin-bottom:1.1rem }
 .hint { font-size:.9rem; margin-top:.4rem }
@@ -108,8 +129,9 @@ code { background:var(--mint); padding:0 .3rem; border-radius:3px }
 .toast { position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); background:var(--deep); color:#fff; padding:.7rem 1.1rem; border-radius:6px; max-width:calc(100% - 32px); z-index:20 }
 
 @media(max-width:760px) {
-  .top-inner { gap:1.1rem; align-items:flex-start }
-  .crest { width:84px }
+  .menu-layout,.menu-grid { grid-template-columns:1fr }
+  .identity strong { font-size:1.05rem }
+  .crest { width:46px }
   .three,.two { grid-template-columns:1fr }
   .areas { grid-template-columns:1fr 1fr }
   .areas div:nth-child(3) { border-left:0 }
@@ -121,4 +143,3 @@ code { background:var(--mint); padding:0 .3rem; border-radius:3px }
   .goal-more { grid-template-columns:1fr }
   .month { grid-template-columns:1fr; gap:0 }
 }
-@media(prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth } }

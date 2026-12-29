@@ -84,3 +84,24 @@ test('ตัดบรรทัด: ไม่เกินกว้าง ไม�
   const url = `https://example.com/${'a'.repeat(50)}`;
   assert.equal(M.wrapText(url, 20, measure).join(''), url);
 });
+
+test('แผน/ผลรายไตรมาส: สะสม ค่าล่าสุด และช่องว่างไม่ใช่ศูนย์', () => {
+  const saving = M.newGoal({ text: 'ออม', targets: ['30,000', '30000', '30000', '30000'], actuals: ['30000', '0'] });
+  assert.deepEqual(M.yearTotals(saving), { target: 120000, actual: 30000, percent: 25 });
+  const weight = M.newGoal({ text: 'น้ำหนัก', mode: 'last', targets: ['65', '63', '61', '60'], actuals: ['66', '64'] });
+  assert.deepEqual(M.yearTotals(weight), { target: 60, actual: 64, percent: null });
+  assert.deepEqual(M.yearTotals(M.newGoal({ text: 'ว่าง' })), { target: null, actual: null, percent: null });
+  assert.equal(M.toNumber('abc'), null);
+});
+
+test('รายการค้างบันทึกเตือนเฉพาะไตรมาสและเดือนที่จบแล้ว', () => {
+  const entry = M.newYear(2570);
+  const texts = (date) => M.reminders(entry, date).map((item) => item.text);
+  assert.deepEqual(texts(new Date(2026, 11, 29)), ['ยังไม่ได้ตั้งเป้าหมาย']);
+  entry.goals = [M.newGoal({ text: 'ก', main: true, targets: ['1', '1'] })];
+  assert.deepEqual(texts(new Date(2027, 0, 5)), []);
+  entry.rhythm.monthly[0] = 'x';
+  assert.deepEqual(texts(new Date(2027, 3, 1)), ['ไตรมาส 1 ยังไม่ได้บันทึกผล 1 ข้อ', 'ยังไม่ได้ทบทวนเดือนกุมภาพันธ์ มีนาคม']);
+  entry.goals[0].actuals[0] = '0';
+  assert.deepEqual(texts(new Date(2028, 0, 1)), ['ไตรมาส 2 ยังไม่ได้บันทึกผล 1 ข้อ']);
+});

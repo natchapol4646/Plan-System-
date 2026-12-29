@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>เป้าหมายประจำปี | HM·RO 5Y</title>
+<title>ระบบติดตามเป้าหมายประจำปี</title>
 <script>
 // ใช้การเข้าสู่ระบบร่วมกับหน้าแผน 5 ปี: ยังไม่เข้าระบบ → ไปหน้าแผนก่อน แล้วค่อยกลับมา
 if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.getItem('hmro-sso-session') !== 'true') {
@@ -14,42 +14,52 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/annual.css">
 </head>
 <body>
-<nav class="bar">
-  <div class="wrap bar-inner">
-    <a class="brand" href="index.html">HM<span>·</span>RO <b>5Y</b></a>
-    <div class="bar-links">
-      <a href="index.html#timeline">← แผน 5 ปี</a>
-      <span class="sync" id="sync" role="status">บันทึกในเครื่องนี้</span>
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="identity" id="home" href="#">
+      <img class="crest" src="assets/crest-arms.png" alt="ตราสัญลักษณ์" width="64" height="71">
+      <span><strong>ระบบติดตามเป้าหมายประจำปี</strong><small>HM·RO 5Y</small></span>
+    </a>
+    <div class="top-tools">
+      <label class="year-pick">ปี พ.ศ.<select id="year-select"></select></label>
+      <a href="index.html#timeline">แผน 5 ปี</a>
       <button type="button" class="text-button" id="logout">ออกจากระบบ</button>
     </div>
   </div>
-</nav>
-
-<header class="top">
-  <div class="wrap top-inner">
-    <img class="crest" src="assets/crest-arms.png" alt="ตราสัญลักษณ์" width="150" height="166">
-    <div class="top-text">
-      <h1>เป้าหมาย พ.ศ. <span id="year-title"></span></h1>
-      <p id="year-summary"></p>
-      <div class="years" id="years" role="group" aria-label="เลือกปี"></div>
-    </div>
-  </div>
 </header>
+<div class="crumb">
+  <div class="wrap crumb-inner">
+    <span id="crumb"></span>
+    <span class="sync" id="sync" role="status">บันทึกในเครื่องนี้</span>
+  </div>
+</div>
 
 <main class="wrap">
+  <section id="menu">
+    <h1>เป้าหมาย พ.ศ. <span data-year></span></h1>
+    <p class="lead" id="year-summary"></p>
+    <div class="menu-layout">
+      <nav class="menu-grid" id="menu-grid" aria-label="เมนู"></nav>
+      <aside class="news">
+        <h2>ที่ต้องบันทึก</h2>
+        <ul id="reminders"></ul>
+      </aside>
+    </div>
+  </section>
+
   <section id="close">
-    <h2>ปิดปี <span data-prev-year></span></h2>
+    <h1>ปิดปี <span data-prev-year></span></h1>
     <p class="lead">เคลียร์ของเก่าก่อน แล้วค่อยตั้งเรื่องใหม่ เขียนสั้น ๆ ก็พอ</p>
     <div class="three">
       <label>อะไรดีและอยากทำต่อ<textarea data-reset="good" rows="3"></textarea></label>
       <label>อะไรกินพลัง<textarea data-reset="drain" rows="3"></textarea></label>
       <label>อะไรค้างคาใจ<textarea data-reset="pending" rows="3"></textarea></label>
     </div>
-    <h3>เรื่องที่ค้าง</h3>
+    <h2>เรื่องที่ค้าง</h2>
     <div id="leftovers"></div>
     <div class="row">
       <button type="button" class="button" id="add-leftover">เพิ่มเรื่องที่ค้าง</button>
@@ -59,7 +69,7 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
   </section>
 
   <section id="goals">
-    <h2>เป้าหมายปี <span data-year></span></h2>
+    <h1>เป้าหมายปี <span data-year></span></h1>
     <p class="lead">ติดดาวเรื่องหลัก 2–3 เรื่อง ที่เหลือเป็นเป้าหมายอื่น</p>
     <div class="areas" id="areas"></div>
     <div id="goal-list"></div>
@@ -71,17 +81,23 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
     </details>
   </section>
 
+  <section id="quarters">
+    <h1>แผน/ผลรายไตรมาส ปี <span data-year></span></h1>
+    <p class="lead">“สะสม” รวมตัวเลขทั้งสี่ไตรมาสและคิดร้อยละ ส่วน “ค่าล่าสุด” ใช้กับตัวเลขที่ไม่บวกกัน เช่น น้ำหนักหรือคะแนนสอบ</p>
+    <div class="table-wrap"><table class="grid" id="quarter-table"></table></div>
+  </section>
+
   <section id="rhythm">
-    <h2>ทำให้ไม่หลุดกลางทาง</h2>
+    <h1>ทำให้ไม่หลุดกลางทาง</h1>
     <label>นิสัยเดียวของเดือนมกราคม<input id="habit" placeholder="เล็กจนวันที่เหนื่อยก็ยังทำได้"></label>
     <div class="days" id="days" role="group" aria-label="วันที่ทำได้ในเดือนมกราคม"></div>
     <p class="hint" id="habit-count"></p>
-    <h3>ทบทวนเดือนละครั้ง ครั้งละ 15 นาที</h3>
+    <h2>ทบทวนเดือนละครั้ง ครั้งละ 15 นาที</h2>
     <div id="monthly"></div>
   </section>
 
   <section id="decree">
-    <h2>ร่างพระบรมราชโองการ</h2>
+    <h1>ร่างพระบรมราชโองการ</h1>
     <p class="lead">แก้ได้ทุกบรรทัด <code>{ปี}</code> และ <code>{วันที่}</code> จะเปลี่ยนเป็นค่าของปีนั้นให้เอง</p>
     <div class="two">
       <div class="fields">
@@ -108,10 +124,11 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
   </section>
 
   <section id="export">
-    <h2>ออกเอกสาร</h2>
+    <h1>ออกเอกสาร</h1>
     <div class="checks">
       <label><input type="checkbox" id="opt-results"> แสดงผลการดำเนินงาน (เครื่องหมายสีแดง)</label>
       <label><input type="checkbox" id="opt-sign" checked> ลงลายเซ็นทุกส่วนของเอกสาร</label>
+      <label><input type="checkbox" id="opt-quarters"> แนบตารางแผน/ผลรายไตรมาส</label>
       <label><input type="checkbox" id="opt-journal"> แนบบันทึกปิดปีและทบทวนรายเดือน</label>
     </div>
     <div class="row">
@@ -119,7 +136,11 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
       <button type="button" class="button" id="open">เปิดดู PDF</button>
     </div>
     <p class="hint" id="export-status" role="status"></p>
-    <h3>ข้อมูลสำรอง</h3>
+  </section>
+
+  <section id="data">
+    <h1>ข้อมูลสำรอง</h1>
+    <p class="lead">ไฟล์สำรองเก็บทุกปีและลายเซ็น ใช้ย้ายเครื่องหรือกู้คืนได้</p>
     <div class="row">
       <button type="button" class="button" id="backup">บันทึกไฟล์สำรอง</button>
       <label class="button">นำเข้าไฟล์สำรอง<input type="file" id="restore" accept=".json,application/json"></label>
