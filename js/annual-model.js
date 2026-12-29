@@ -322,6 +322,15 @@
     return { asOf, items: raw.items, notes: (Array.isArray(raw.notes) ? raw.notes : []).map(str).filter(Boolean) };
   }
 
+  // ยอดทุกงวดของปีนี้จากเอกสารบนคลาวด์ (ช่องละไตรมาส เช่น y2027q1) ยอดยกมา = ไตรมาส 4 ของปีก่อน
+  function wealthPeriods(cloud, year) {
+    return [0, 1, 2, 3, 4].flatMap((slot) => {
+      let data = null;
+      try { data = readWealth(JSON.parse(cloud[slot ? `y${year - 543}q${slot}` : `y${year - 544}q4`])); } catch { /* ไม่มีงวดนี้ */ }
+      return data ? [{ slot, ...data }] : [];
+    });
+  }
+
   // งวดของปีนี้ที่วันสิ้นงวดใกล้วันที่ในไฟล์ที่สุด คืน null ถ้าไฟล์เป็นของปีอื่น
   function nearestSlot(iso, year) {
     const date = new Date(`${iso}T00:00:00`);
@@ -487,7 +496,7 @@
 
   return {
     MONTHS, STATUSES, QUARTERS, AREAS, DECISIONS, CLEAR_ITEMS, MAX_MAIN, MODES, ASSET_GROUPS, DEFAULT_DOC, isYear, newGoal, newYear, normalizeState, normalizeDoc, mergeStates,
-    activeYears, summarize, toNumber, yearTotals, assetSummary, carryAssets, readWealth, nearestSlot, importWealth, newAsset, newIndicator, mergeGoals, reminders,
+    activeYears, summarize, toNumber, yearTotals, assetSummary, carryAssets, readWealth, wealthPeriods, nearestSlot, importWealth, newAsset, newIndicator, mergeGoals, reminders,
     newLeftover, unfinishedAsLeftovers, orderedGoals, suggestedYear, thaiDate, fill, wrapText, readPlan,
   };
 });

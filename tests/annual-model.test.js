@@ -198,3 +198,11 @@ test('ไฟล์ HMRO Wealth ที่ผิดรูปแบบถูกป�
   assert.deepEqual(['2026-12-29', '2027-01-05', '2027-03-31', '2027-04-02', '2027-06-30', '2027-09-30', '2027-12-31', '2028-06-30'].map((day) => M.nearestSlot(day, 2570)),
     [0, 0, 1, 1, 2, 3, 4, null]);
 });
+
+test('ยอดจากคลาวด์ลงตรงงวด: ยอดยกมาคือไตรมาส 4 ของปีก่อน', () => {
+  const file = (asOf) => JSON.stringify({ kind: 'hmpms-assets', version: 1, as_of: asOf, items: [{ key: 'deposit', type: 'deposit', name: 'เงินฝาก', value: 5 }] });
+  const cloud = { y2026q3: file('2026-09-30'), y2026q4: file('2026-12-31'), y2027q1: file('2027-03-31'), y2027q2: 'เสีย', y2027q4: file('2027-10-01') };
+  assert.deepEqual(M.wealthPeriods(cloud, 2570).map(({ slot, asOf }) => [slot, asOf]), [[0, '2026-12-31'], [1, '2027-03-31'], [4, '2027-10-01']]);
+  assert.deepEqual(M.wealthPeriods(cloud, 2569).map(({ slot }) => slot), [3, 4]);
+  assert.deepEqual(M.wealthPeriods({}, 2570), []);
+});

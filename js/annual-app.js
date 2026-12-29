@@ -299,14 +299,50 @@
     $('wealth-preview').hidden = true;
   }
 
-  // ตรวจยอดจาก HMRO Wealth ก่อนลงบัญชี
+  const doubleCount = (types) => {
+    const names = entry().assets.filter((asset) => !asset.src && asset.name.trim() && types.has(asset.type)).map((asset) => asset.name.trim());
+    return names.length ? [`มีรายการที่กรอกเองในหมวดเดียวกัน (${names.join(', ')}) ถ้าเป็นเงินก้อนเดียวกันให้ลบออก ไม่อย่างนั้นยอดจะนับซ้ำ`] : [];
+  };
+
+  // กดปุ่มเดียว: ดึงยอดที่ HMRO Wealth ส่งขึ้นคลาวด์ แล้วลงทุกงวดที่มีของปีนี้
+  async function pullWealth() {
+    if (!cloudRef) { toast('ยังไม่ได้เปิดซิงค์คลาวด์ เปิดที่หน้าแผน 5 ปีก่อน แล้วลองใหม่'); return; }
+    if (!cloudReady) { toast('กำลังซิงค์ข้อมูล รอสักครู่แล้วกดอีกครั้ง'); return; }
+    const year = current;
+    $('wealth-pull').disabled = true;
+    let cloud;
+    try {
+      cloud = (await cloudRef.parent.doc('hmroWealth').get({ source: 'server' })).data();
+    } catch (error) {
+      console.error(error);
+      toast('ดึงยอดไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่');
+      return;
+    } finally {
+      $('wealth-pull').disabled = false;
+    }
+    if (current !== year) return;
+    if (!cloud) { toast('ยังไม่มียอดส่งมา เปิดส่งอัตโนมัติใน HMRO Wealth แท็บความมั่งคั่งก่อน'); return; }
+    const periods = M.wealthPeriods(cloud, Number(year));
+    if (!periods.length) { toast(`HMRO Wealth ยังไม่มียอดของปี ${year}`); return; }
+    periods.forEach(({ items, slot }) => M.importWealth(entry(), items, slot));
+    touch();
+    renderAssets();
+    const last = periods[periods.length - 1];
+    $('wealth-preview').replaceChildren(
+      el('h2', { textContent: 'ลงยอดจาก HMRO Wealth แล้ว' }),
+      el('dl', {}, ...periods.flatMap(({ slot, asOf }) => [el('dt', { textContent: SLOTS[slot] }), el('dd', { textContent: `ยอด ณ ${M.thaiDate(asOf)}` })])),
+      ...[...last.notes, ...doubleCount(new Set(periods.flatMap(({ items }) => items.filter((item) => item.value).map((item) => item.type))))]
+        .map((text) => el('p', { className: 'hint', textContent: text })));
+    $('wealth-preview').hidden = false;
+    toast('ลงยอดจาก HMRO Wealth แล้ว');
+  }
+
+  // ตรวจยอดจากไฟล์ก่อนลงบัญชี
   function previewWealth({ asOf, items, notes }) {
     const target = entry();
     const near = M.nearestSlot(asOf, Number(current));
     const shown = items.filter((item) => item.value || target.assets.some((asset) => asset.src === `wealth:${item.key}`));
-    const types = new Set(shown.map((item) => item.type));
-    const manual = target.assets.filter((asset) => !asset.src && asset.name.trim() && types.has(asset.type)).map((asset) => asset.name.trim());
-    if (manual.length) notes = [...notes, `มีรายการที่กรอกเองในหมวดเดียวกัน (${manual.join(', ')}) ถ้าเป็นเงินก้อนเดียวกันให้ลบออก ไม่อย่างนั้นยอดจะนับซ้ำ`];
+    notes = [...notes, ...doubleCount(new Set(shown.map((item) => item.type)))];
     if (near === null) notes = [...notes, `วันที่ในไฟล์ไม่ตรงกับงวดใดของปี ${current} ตรวจว่าเปิดถูกปี`];
     const select = options(el('select', { 'aria-label': 'ลงยอดในงวด' }), [['', 'เลือกงวด'], ...SLOTS.map((label, slot) => [String(slot), label])], near ?? '');
     const apply = el('button', {
@@ -745,6 +781,7 @@
   $('backup').addEventListener('click', () => {
     saveBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'เป้าหมายประจำปี-สำรอง.json');
   });
+  $('wealth-pull').addEventListener('click', pullWealth);
   $('wealth-file').addEventListener('change', async (event) => {
     const [file] = event.target.files;
     event.target.value = '';

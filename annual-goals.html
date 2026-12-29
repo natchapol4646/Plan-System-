@@ -97,7 +97,8 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
     <p class="hint" id="asset-missing" role="status"></p>
     <div class="row">
       <button type="button" class="button" id="pull-assets" hidden></button>
-      <label class="button">นำเข้าจาก HMRO Wealth<input type="file" id="wealth-file" accept=".json,application/json"></label>
+      <button type="button" class="button primary" id="wealth-pull">นำเข้าจาก HMRO Wealth</button>
+      <label class="button">เลือกไฟล์แทน<input type="file" id="wealth-file" accept=".json,application/json"></label>
     </div>
     <div id="wealth-preview" class="wealth" hidden></div>
   </section>
