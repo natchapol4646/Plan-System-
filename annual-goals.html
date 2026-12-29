@@ -83,8 +83,18 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
 
   <section id="quarters">
     <h1>แผน/ผลรายไตรมาส ปี <span data-year></span></h1>
-    <p class="lead">“สะสม” รวมตัวเลขทั้งสี่ไตรมาสและคิดร้อยละ ส่วน “ค่าล่าสุด” ใช้กับตัวเลขที่ไม่บวกกัน เช่น น้ำหนักหรือคะแนนสอบ</p>
+    <p class="lead">“สะสม” รวมสี่ไตรมาส “ค่าล่าสุด” ใช้กับตัวเลขที่ไม่บวกกัน เช่น น้ำหนักหรือคะแนนสอบ “ไม่เกิน” ใช้กับวงเงินที่ต้องคุม เกินแล้วขึ้นสีแดง</p>
     <div class="table-wrap"><table class="grid" id="quarter-table"></table></div>
+  </section>
+
+  <section id="assets">
+    <h1>บัญชีทรัพย์สิน ปี <span data-year></span></h1>
+    <p class="lead">กรอกยอดคงเหลือเป็นบาททุก 3 เดือน หนี้สินกรอกเป็นจำนวนบวก รายการที่ปิดแล้วใส่ 0</p>
+    <div class="table-wrap"><table class="grid" id="asset-table"></table></div>
+    <div class="row">
+      <button type="button" class="button primary" id="add-asset">เพิ่มรายการ</button>
+      <button type="button" class="button" id="pull-assets" hidden></button>
+    </div>
   </section>
 
   <section id="rhythm">
@@ -129,6 +139,7 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
       <label><input type="checkbox" id="opt-results"> แสดงผลการดำเนินงาน (เครื่องหมายสีแดง)</label>
       <label><input type="checkbox" id="opt-sign" checked> ลงลายเซ็นทุกส่วนของเอกสาร</label>
       <label><input type="checkbox" id="opt-quarters"> แนบตารางแผน/ผลรายไตรมาส</label>
+      <label><input type="checkbox" id="opt-assets"> แนบบัญชีทรัพย์สิน</label>
       <label><input type="checkbox" id="opt-journal"> แนบบันทึกปิดปีและทบทวนรายเดือน</label>
     </div>
     <div class="row">

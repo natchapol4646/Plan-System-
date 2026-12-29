@@ -43,14 +43,23 @@ button,input,textarea,select { font:inherit; color:inherit }
 .grid th,.grid td { border:1px solid var(--line); padding:.25rem }
 .grid th { background:var(--mint); color:var(--deep) }
 .grid .n { width:2.2rem; text-align:center }
-.grid .name { min-width:10rem }
-.grid th.text { min-width:7rem }
+.grid .name { min-width:9rem }
+.grid th.text { min-width:7.8rem }
+.grid textarea { min-height:3.3rem !important; height:3.3rem; line-height:1.35; resize:vertical }
 .grid th.unit { min-width:4rem }
 .grid th.mode { min-width:5.8rem }
-.grid input,.grid select { padding:.35rem .3rem !important; font-size:.9rem !important }
+.grid input,.grid select,.grid textarea { padding:.35rem .3rem !important; font-size:.9rem !important }
 .grid .number { min-width:3.6rem; text-align:right }
 .grid .actual { background:#f4f9ff }
 .grid .total { text-align:right; font-weight:700; white-space:nowrap; min-width:3.6rem }
+.grid .is-over { color:var(--coral) }
+.grid td.name .small { display:block; padding:.1rem 0 }
+.with-remove { display:flex; align-items:center }
+.with-remove .icon { width:1.7rem; height:2rem; flex:none }
+.grid th.type { min-width:9.5rem }
+.grid tfoot th { text-align:right; background:#fff }
+.grid tfoot .net th,.grid tfoot .net td { background:var(--mint) }
+#asset-table .number { min-width:5.6rem }
 [aria-invalid=true] { border-color:var(--coral) !important; background:#fdebe6 !important }
 
 section { padding:1.8rem 0 3rem }

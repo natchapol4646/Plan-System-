@@ -39,6 +39,20 @@
 
   const MAX_MAIN = 3;
 
+  const MODES = { sum: 'สะสม', last: 'ค่าล่าสุด', cap: 'ไม่เกิน' };
+
+  // [ชื่อ, กลุ่ม]
+  const ASSET_TYPES = {
+    cash: ['เงินสด / เงินฝาก', 'saving'],
+    bond: ['สลากออมทรัพย์', 'saving'],
+    fund: ['กองทุนรวม', 'invest'],
+    stock: ['หุ้น', 'invest'],
+    gold: ['ทองคำ', 'invest'],
+    pension: ['กบข. / กองทุนเกษียณ', 'invest'],
+    other: ['ทรัพย์สินอื่น / ลูกหนี้', 'other'],
+    debt: ['หนี้สิน', 'debt'],
+  };
+
   // {ปี} และ {วันที่} ถูกแทนค่าตอนแสดงผล ข้อความเดียวจึงใช้ได้ทุกปี
   const DEFAULT_DOC = {
     coverTitle: 'เป้าหมาย\nพ.ศ. {ปี}',
@@ -70,6 +84,28 @@
     return doc;
   }
 
+  function newIndicator(fields = {}) {
+    return {
+      id: str(fields.id) || newId(),
+      name: str(fields.name),
+      unit: str(fields.unit),
+      mode: Object.hasOwn(MODES, fields.mode) ? fields.mode : 'sum',
+      targets: four(fields.targets),
+      actuals: four(fields.actuals),
+    };
+  }
+
+  // values: ยอดยกมา แล้วตามด้วยยอดสิ้นไตรมาส 1–4 (หนี้สินกรอกเป็นจำนวนบวก)
+  function newAsset(fields = {}) {
+    return {
+      id: str(fields.id) || newId(),
+      name: str(fields.name),
+      type: Object.hasOwn(ASSET_TYPES, fields.type) ? fields.type : 'cash',
+      values: [0, 1, 2, 3, 4].map((slot) => str(fields.values?.[slot])),
+      note: str(fields.note),
+    };
+  }
+
   function newGoal(fields = {}) {
     const quarter = Number(fields.quarter);
     return {
@@ -82,11 +118,9 @@
       status: Object.hasOwn(STATUSES, fields.status) ? fields.status : 'todo',
       result: str(fields.result),
       detail: str(fields.detail),
-      indicator: str(fields.indicator),
-      unit: str(fields.unit),
-      mode: fields.mode === 'last' ? 'last' : 'sum',
-      targets: four(fields.targets),
-      actuals: four(fields.actuals),
+      // ข้อมูลรุ่นแรกมีตัวชี้วัดเดียวอยู่กับเป้าหมายโดยตรง
+      indicators: (Array.isArray(fields.indicators) && fields.indicators.length
+        ? fields.indicators : [{ ...fields, id: '', name: fields.indicator }]).map((item) => newIndicator(item || {})),
     };
   }
 
@@ -128,6 +162,7 @@
       date: `${Number(year) - 543}-01-01`,
       reset: normalizeReset(),
       goals: [],
+      assets: [],
       rhythm: normalizeRhythm(),
       doc: normalizeDoc(template),
       updatedAt: now,
@@ -142,6 +177,7 @@
       date: isDate(raw.date) ? raw.date : `${Number(year) - 543}-01-01`,
       reset: normalizeReset(raw.reset),
       rhythm: normalizeRhythm(raw.rhythm),
+      assets: (Array.isArray(raw.assets) ? raw.assets : []).map((item) => newAsset(item || {})),
       goals: (Array.isArray(raw.goals) ? raw.goals : []).map((goal) => newGoal(goal || {})),
       doc: normalizeDoc(raw.doc),
       updatedAt,
@@ -203,17 +239,62 @@
   }
 
   // แผน/ผลทั้งปี: แบบสะสมรวมทุกไตรมาส แบบค่าล่าสุดใช้ไตรมาสสุดท้ายที่กรอก และไม่คิดร้อยละ
-  function yearTotals(goal) {
+  function yearTotals(indicator) {
     const total = (list) => {
       const values = list.map(toNumber).filter((value) => value !== null);
       if (!values.length) return null;
-      return goal.mode === 'last' ? values[values.length - 1]
+      return indicator.mode === 'last' ? values[values.length - 1]
         : Number(values.reduce((sum, value) => sum + value, 0).toFixed(6));
     };
-    const target = total(goal.targets);
-    const actual = total(goal.actuals);
-    const percent = goal.mode === 'sum' && target > 0 && actual !== null ? Math.round((actual / target) * 1000) / 10 : null;
-    return { target, actual, percent };
+    const target = total(indicator.targets);
+    const actual = total(indicator.actuals);
+    const percent = indicator.mode !== 'last' && target > 0 && actual !== null ? Math.round((actual / target) * 1000) / 10 : null;
+    // วงเงิน: เทียบกับแผนสะสมเฉพาะไตรมาสที่บันทึกผลแล้ว จะได้รู้ตั้งแต่ไตรมาสที่เกิน
+    const recorded = [0, 1, 2, 3].filter((quarter) => toNumber(indicator.actuals[quarter]) !== null);
+    const limit = recorded.reduce((sum, quarter) => sum + (toNumber(indicator.targets[quarter]) || 0), 0);
+    const over = indicator.mode === 'cap' && target !== null && actual !== null && actual > limit;
+    return { target, actual, percent, over };
+  }
+
+  // สรุปบัญชีทรัพย์สิน 5 งวด (ยกมา, Q1–Q4)
+  // ช่องว่างก่อนยอดแรกของรายการ = ยังไม่มีรายการนั้น ช่องว่างหลังจากนั้น = ลืมกรอก จึงไม่สรุปยอดงวดนั้น
+  function assetSummary(entry) {
+    const items = entry.assets.filter((item) => item.name.trim())
+      .map((item) => ({ group: ASSET_TYPES[item.type][1], values: item.values.map(toNumber) }));
+    const filled = [0, 1, 2, 3, 4].filter((slot) => items.some((item) => item.values[slot] !== null));
+    const latest = filled.length ? filled[filled.length - 1] : -1;
+    const periods = [0, 1, 2, 3, 4].map((slot) => {
+      const sums = { saving: 0, invest: 0, other: 0, debt: 0 };
+      let missing = 0;
+      items.forEach((item) => {
+        const value = item.values[slot];
+        const first = item.values.findIndex((amount) => amount !== null);
+        if (value !== null) sums[item.group] += value;
+        else if (first === -1 ? slot === latest : first < slot) missing += 1;
+      });
+      if (!filled.includes(slot)) return { recorded: false, missing: 0, change: null };
+      if (missing) return { recorded: false, missing, change: null };
+      const round = (value) => Number(value.toFixed(2));
+      const assets = round(sums.saving + sums.invest + sums.other);
+      return {
+        recorded: true, missing: 0, change: null,
+        saving: round(sums.saving), invest: round(sums.invest), other: round(sums.other),
+        assets, debt: round(sums.debt), net: round(assets - sums.debt),
+      };
+    });
+    periods.forEach((period, slot) => {
+      const previous = periods[slot - 1];
+      if (period.recorded && previous?.recorded) period.change = Number((period.net - previous.net).toFixed(2));
+    });
+    return periods;
+  }
+
+  // เริ่มบัญชีปีใหม่จากปีก่อน: ยอดล่าสุดของปีก่อนเป็นยอดยกมา รายการที่ปิดแล้ว (ยอด 0) ไม่ยกมา
+  function carryAssets(previous) {
+    return previous.assets.filter((item) => item.name.trim()).map((item) => {
+      const amounts = item.values.filter((value) => toNumber(value) !== null);
+      return newAsset({ name: item.name, type: item.type, note: item.note, values: [amounts[amounts.length - 1] || ''] });
+    }).filter((item) => toNumber(item.values[0]) !== 0);
   }
 
   // สิ่งที่ค้างบันทึก แสดงในหน้าเมนู
@@ -229,12 +310,14 @@
       if (undecided) add('close', `เรื่องค้างที่ยังไม่ตัดสินใจ ${undecided} เรื่อง`);
       if (!goals.length) add('goals', 'ยังไม่ได้ตั้งเป้าหมาย');
       else if (!goals.some((goal) => goal.main)) add('goals', 'ยังไม่ได้เลือกเรื่องหลัก');
-      const unplanned = goals.filter((goal) => goal.targets.every((value) => toNumber(value) === null)).length;
+      const unplanned = goals.filter((goal) => goal.indicators.every((item) => item.targets.every((value) => toNumber(value) === null))).length;
       if (unplanned) add('quarters', `ยังไม่มีแผนรายไตรมาส ${unplanned} ข้อ`);
     }
     for (let quarter = 0; quarter < Math.floor(month / 3); quarter += 1) {
-      const missing = goals.filter((goal) => toNumber(goal.targets[quarter]) !== null && toNumber(goal.actuals[quarter]) === null).length;
-      if (missing) add('quarters', `ไตรมาส ${quarter + 1} ยังไม่ได้บันทึกผล ${missing} ข้อ`);
+      const missing = goals.flatMap((goal) => goal.indicators)
+        .filter((item) => toNumber(item.targets[quarter]) !== null && toNumber(item.actuals[quarter]) === null).length;
+      if (missing) add('quarters', `ไตรมาส ${quarter + 1} ยังไม่ได้บันทึกผล ${missing} ตัวชี้วัด`);
+      if (!isPast && !assetSummary(entry)[quarter + 1].recorded) add('assets', `ไตรมาส ${quarter + 1} ยังบันทึกบัญชีทรัพย์สินไม่ครบ`);
     }
     if (!isPast) {
       const unreviewed = MONTHS.slice(0, month).filter((_, index) => !entry.rhythm.monthly[index].trim());
@@ -248,6 +331,19 @@
     return entry.goals
       .filter((goal) => goal.text.trim() && goal.status !== 'done')
       .map((goal) => newLeftover({ text: goal.text }));
+  }
+
+  // ไฟล์ชุดเป้าหมาย: เพิ่มเฉพาะข้อที่ยังไม่มี ไม่แตะข้อมูลอื่นของปี
+  function mergeGoals(entry, goals) {
+    const known = new Set(entry.goals.map((goal) => goal.text.trim()));
+    let mains = entry.goals.filter((goal) => goal.main).length;
+    const added = goals.filter((goal) => goal.text.trim() && !known.has(goal.text.trim())).map((goal) => {
+      const main = goal.main && mains < MAX_MAIN;
+      if (main) mains += 1;
+      return newGoal({ ...goal, id: '', main });
+    });
+    entry.goals.push(...added);
+    return added.length;
   }
 
   // เรื่องหลักขึ้นก่อน ลำดับที่เหลือคงเดิม
@@ -338,7 +434,8 @@
   }
 
   return {
-    MONTHS, STATUSES, QUARTERS, AREAS, DECISIONS, CLEAR_ITEMS, MAX_MAIN, DEFAULT_DOC, isYear, newGoal, newYear, normalizeState, normalizeDoc, mergeStates,
-    activeYears, summarize, toNumber, yearTotals, reminders, newLeftover, unfinishedAsLeftovers, orderedGoals, suggestedYear, thaiDate, fill, wrapText, readPlan,
+    MONTHS, STATUSES, QUARTERS, AREAS, DECISIONS, CLEAR_ITEMS, MAX_MAIN, MODES, ASSET_TYPES, DEFAULT_DOC, isYear, newGoal, newYear, normalizeState, normalizeDoc, mergeStates,
+    activeYears, summarize, toNumber, yearTotals, assetSummary, carryAssets, newAsset, newIndicator, mergeGoals, reminders,
+    newLeftover, unfinishedAsLeftovers, orderedGoals, suggestedYear, thaiDate, fill, wrapText, readPlan,
   };
 });

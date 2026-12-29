@@ -14,6 +14,7 @@
     ['close', 'ปิดปีเก่า', '3 คำถาม และตัดสินใจเรื่องที่ค้าง'],
     ['goals', 'บันทึกเป้าหมาย', 'เลือกเรื่องหลัก 2–3 เรื่อง และบันทึกสถานะ'],
     ['quarters', 'แผน/ผลรายไตรมาส', 'ตัวชี้วัด หน่วยนับ แผนและผลไตรมาส 1–4'],
+    ['assets', 'บัญชีทรัพย์สิน', 'ยอดเงินออม ลงทุน และหนี้สิน ทุก 3 เดือน'],
     ['rhythm', 'ทบทวนรายเดือน', 'นิสัยเดียวของมกราคม และบันทึกเดือนละครั้ง'],
     ['decree', 'ร่างพระบรมราชโองการ', 'แก้ข้อความประกาศและลงลายเซ็น'],
     ['export', 'ออกเอกสาร PDF', 'ฉบับประกาศ หรือฉบับแสดงผลการดำเนินงาน'],
@@ -142,6 +143,20 @@
   // ---------- แผน/ผลรายไตรมาส ----------
   const number = (value) => (value === null ? '–' : value.toLocaleString('th-TH', { maximumFractionDigits: 2 }));
 
+  function numberInput(list, index, label, after) {
+    const input = el('input', {
+      value: list[index], inputMode: 'decimal', className: 'number', 'aria-label': label,
+      oninput: () => { list[index] = input.value.trim(); check(); touch(); after(); },
+    });
+    const check = () => {
+      const bad = Boolean(input.value.trim()) && M.toNumber(input.value) === null;
+      input.setAttribute('aria-invalid', String(bad));
+      input.title = bad ? 'ใส่เฉพาะตัวเลข' : '';
+    };
+    check();
+    return input;
+  }
+
   function renderQuarters() {
     const goals = M.orderedGoals(entry());
     const head = el('thead', {},
@@ -151,52 +166,116 @@
         ...[1, 2, 3, 4].map((quarter) => el('th', { textContent: `ไตรมาส ${quarter}`, colSpan: 2 })),
         el('th', { textContent: 'ทั้งปี', colSpan: 3 })),
       el('tr', {}, ...[1, 2, 3, 4, 5].flatMap(() => ['แผน', 'ผล']).concat('ร้อยละ').map((text) => el('th', { textContent: text }))));
-    const body = el('tbody', {}, ...goals.map((goal, index) => {
+    const body = el('tbody', {}, ...goals.flatMap((goal, index) => goal.indicators.map((item, order) => {
+      const place = `ข้อ ${index + 1}${goal.indicators.length > 1 ? `.${order + 1}` : ''}`;
       const totals = ['target', 'actual', 'percent'].map((key) => el('td', { className: 'total', data: { key } }));
       const refresh = () => {
-        const sum = M.yearTotals(goal);
-        totals.forEach((cell) => { cell.textContent = number(sum[cell.dataset.key]); });
-      };
-      const text = (field, label) => el('td', {}, el('input', {
-        value: goal[field], 'aria-label': `${label} ข้อ ${index + 1}`,
-        oninput: (event) => { goal[field] = event.target.value; touch(); },
-      }));
-      const cell = (list, label, quarter) => {
-        const input = el('input', {
-          value: goal[list][quarter], inputMode: 'decimal', className: 'number',
-          'aria-label': `${label}ไตรมาส ${quarter + 1} ข้อ ${index + 1}`,
-          oninput: () => {
-            goal[list][quarter] = input.value.trim();
-            check();
-            touch();
-            refresh();
-          },
+        const sum = M.yearTotals(item);
+        totals.forEach((cell) => {
+          cell.textContent = number(sum[cell.dataset.key]);
+          cell.classList.toggle('is-over', sum.over && cell.dataset.key !== 'target');
         });
-        const check = () => {
-          const bad = Boolean(input.value.trim()) && M.toNumber(input.value) === null;
-          input.setAttribute('aria-invalid', String(bad));
-          input.title = bad ? 'ใส่เฉพาะตัวเลข' : '';
-        };
-        check();
-        return el('td', { className: list === 'actuals' ? 'actual' : '' }, input);
       };
+      const text = (field, label, tag = 'input') => el(tag, {
+        value: item[field], title: item[field], 'aria-label': `${label} ${place}`,
+        oninput: (event) => { item[field] = event.target.value; event.target.title = item[field]; touch(); },
+      });
+      const cell = (list, label, quarter) => el('td', { className: list === 'actuals' ? 'actual' : '' },
+        numberInput(item[list], quarter, `${label}ไตรมาส ${quarter + 1} ${place}`, refresh));
       refresh();
+      const span = goal.indicators.length;
       return el('tr', {},
-        el('td', { textContent: String(index + 1), className: 'n' }),
-        el('td', { textContent: `${goal.main ? '★ ' : ''}${goal.text}`, className: 'name' }),
-        text('indicator', 'ตัวชี้วัด'), text('unit', 'หน่วยนับ'),
+        ...(order ? [] : [
+          el('td', { textContent: String(index + 1), className: 'n', rowSpan: span }),
+          el('td', { className: 'name', rowSpan: span }, `${goal.main ? '★ ' : ''}${goal.text}`, el('button', {
+            type: 'button', className: 'small', textContent: '+ ตัวชี้วัด', 'aria-label': `เพิ่มตัวชี้วัด ข้อ ${index + 1}`,
+            onclick: () => { goal.indicators.push(M.newIndicator()); touch(); renderQuarters(); },
+          })),
+        ]),
+        el('td', {}, el('div', { className: 'with-remove' }, text('name', 'ตัวชี้วัด', 'textarea'), ...(span > 1 ? [el('button', {
+          type: 'button', className: 'icon', textContent: '✕', 'aria-label': `ลบตัวชี้วัด ${place}`,
+          onclick: () => {
+            const used = item.name.trim() || [...item.targets, ...item.actuals].some(Boolean);
+            if (used && !confirm(`ลบตัวชี้วัด “${item.name.trim() || place}”?`)) return;
+            goal.indicators.splice(order, 1);
+            touch();
+            renderQuarters();
+          },
+        })] : []))),
+        el('td', {}, text('unit', 'หน่วยนับ')),
         el('td', {}, options(el('select', {
-          'aria-label': `วิธีรวม ข้อ ${index + 1}`,
-          onchange: (event) => { goal.mode = event.target.value; touch(); refresh(); },
-        }), [['sum', 'สะสม'], ['last', 'ค่าล่าสุด']], goal.mode)),
+          'aria-label': `วิธีรวม ${place}`,
+          onchange: (event) => { item.mode = event.target.value; touch(); refresh(); },
+        }), Object.entries(M.MODES), item.mode)),
         ...[0, 1, 2, 3].flatMap((quarter) => [cell('targets', 'แผน', quarter), cell('actuals', 'ผล', quarter)]),
         ...totals);
-    }));
+    })));
     if (!goals.length) {
       body.append(el('tr', {}, el('td', { colSpan: 16 },
         el('a', { href: hashFor(current, 'goals'), textContent: 'ยังไม่มีเป้าหมาย ไปบันทึกเป้าหมายก่อน' }))));
     }
     $('quarter-table').replaceChildren(head, body);
+  }
+
+  // ---------- บัญชีทรัพย์สิน ----------
+  function renderAssets() {
+    const { assets } = entry();
+    const year = Number(current);
+    const table = $('asset-table');
+    const head = el('thead', {}, el('tr', {},
+      ...[['รายการ', 'name'], ['ประเภท', 'type'], ['ยอดยกมา', ''], ['สิ้น มี.ค.', ''], ['สิ้น มิ.ย.', ''], ['สิ้น ก.ย.', ''], ['สิ้น ธ.ค.', ''], ['หมายเหตุ', 'text'], ['', 'n']]
+        .map(([text, className]) => el('th', { textContent: text, className }))));
+    const foot = el('tfoot');
+    const refresh = () => {
+      const periods = M.assetSummary(entry());
+      const line = (label, key, className = '') => el('tr', { className },
+        el('th', { textContent: label, colSpan: 2 }),
+        ...periods.map((period) => {
+          const value = period.recorded ? period[key] : null;
+          const sign = key === 'change' && value > 0 ? '+' : '';
+          return el('td', { className: `total${key === 'change' && value < 0 ? ' is-over' : ''}`, textContent: `${sign}${number(value)}` });
+        }), el('td', { colSpan: 2 }));
+      foot.replaceChildren(
+        line('รวมเงินออม', 'saving'), line('รวมเงินลงทุน', 'invest'), line('รวมทรัพย์สิน', 'assets'),
+        line('รวมหนี้สิน', 'debt'), line('มูลค่าสุทธิ', 'net', 'net'), line('เพิ่ม/ลดจากงวดก่อน', 'change'),
+        ...(periods.some((period) => period.missing) ? [el('tr', {}, el('th', { textContent: 'ยังไม่ได้กรอก', colSpan: 2 }),
+          ...periods.map((period) => el('td', { className: 'total is-over', textContent: period.missing ? `${period.missing} รายการ` : '' })),
+          el('td', { colSpan: 2 }))] : []));
+    };
+    const body = el('tbody', {}, ...assets.map((item, index) => {
+      const field = (key, label) => el('input', {
+        value: item[key], 'aria-label': `${label} ${index + 1}`,
+        oninput: (event) => { item[key] = event.target.value; touch(); refresh(); },
+      });
+      return el('tr', {},
+        el('td', {}, field('name', 'รายการ')),
+        el('td', {}, options(el('select', {
+          'aria-label': `ประเภท ${index + 1}`,
+          onchange: (event) => { item.type = event.target.value; touch(); refresh(); },
+        }), Object.entries(M.ASSET_TYPES).map(([key, [label]]) => [key, label]), item.type)),
+        ...['ยอดยกมา', 'สิ้น มี.ค.', 'สิ้น มิ.ย.', 'สิ้น ก.ย.', 'สิ้น ธ.ค.'].map((label, slot) => el('td', {},
+          numberInput(item.values, slot, `${label} ${index + 1}`, refresh))),
+        el('td', {}, field('note', 'หมายเหตุ')),
+        el('td', {}, el('button', {
+          type: 'button', className: 'icon', textContent: '✕', 'aria-label': `ลบรายการ ${index + 1}`,
+          onclick: () => {
+            if ((item.name.trim() || item.values.some(Boolean)) && !confirm(`ลบ “${item.name.trim() || 'รายการนี้'}” ออกจากบัญชีปี ${year}?`)) return;
+            assets.splice(index, 1);
+            touch();
+            renderAssets();
+          },
+        })));
+    }));
+    if (!assets.length) body.append(el('tr', {}, el('td', { colSpan: 9, className: 'hint', textContent: 'ยังไม่มีรายการ' })));
+    refresh();
+    table.replaceChildren(head, body, foot);
+
+    const previous = state.years[year - 1];
+    const known = new Set(assets.map((item) => item.name.trim()));
+    const pullable = previous && !previous.deleted ? M.carryAssets(previous).filter((item) => !known.has(item.name.trim())) : [];
+    $('pull-assets').hidden = !pullable.length;
+    $('pull-assets').textContent = `ยกรายการและยอดล่าสุดมาจากปี ${year - 1} (${pullable.length} รายการ)`;
+    $('pull-assets').onclick = () => { assets.push(...pullable); touch(); renderAssets(); };
   }
 
   function askYear() {
@@ -521,6 +600,7 @@
     renderDoc();
     renderSignatures();
     renderQuarters();
+    renderAssets();
     renderView();
   }
 
@@ -545,6 +625,12 @@
     touch();
     renderReset();
     $('leftovers').lastElementChild.querySelector('input').focus();
+  });
+  $('add-asset').addEventListener('click', () => {
+    entry().assets.push(M.newAsset());
+    touch();
+    renderAssets();
+    $('asset-table').querySelector('tbody tr:last-child input').focus();
   });
   $('save-template').addEventListener('click', () => {
     state.settings.template = { ...entry().doc };
@@ -586,6 +672,7 @@
         showResults: $('opt-results').checked,
         signEveryPage: $('opt-sign').checked,
         includeQuarters: $('opt-quarters').checked,
+        includeAssets: $('opt-assets').checked,
         includeJournal: $('opt-journal').checked,
       });
       deliver(blob);
@@ -617,14 +704,29 @@
     event.target.value = '';
     if (!file) return;
     let incoming;
+    let goalsOnly = false;
     try {
-      incoming = M.normalizeState(JSON.parse(await file.text()));
+      const raw = JSON.parse(await file.text());
+      goalsOnly = raw?.kind === 'goals';
+      incoming = M.normalizeState(raw);
     } catch {
       toast('ไฟล์นี้ไม่ใช่ไฟล์สำรองของระบบ');
       return;
     }
     const years = M.activeYears(incoming).map((item) => item.year);
     if (!years.length) { toast('ไม่พบข้อมูลปีใดในไฟล์นี้'); return; }
+    if (goalsOnly) {
+      const added = years.reduce((sum, year) => {
+        if (!state.years[year] || state.years[year].deleted) state.years[year] = M.newYear(year, state.settings.template);
+        const count = M.mergeGoals(state.years[year], incoming.years[year].goals);
+        if (count) state.years[year].updatedAt = Date.now();
+        return sum + count;
+      }, 0);
+      persist();
+      show(years[years.length - 1], 'goals');
+      toast(added ? `เพิ่มเป้าหมาย ${added} ข้อแล้ว ข้อมูลเดิมไม่เปลี่ยน` : 'มีเป้าหมายชุดนี้ครบอยู่แล้ว');
+      return;
+    }
     const replaced = years.filter((year) => state.years[year] && !state.years[year].deleted);
     if (replaced.length && !confirm(`ไฟล์นี้จะเขียนทับปี ${replaced.join(', ')} ที่มีอยู่ ดำเนินการต่อ?`)) return;
     const now = Date.now();

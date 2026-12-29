@@ -85,13 +85,65 @@ test('ตัดบรรทัด: ไม่เกินกว้าง ไม�
   assert.equal(M.wrapText(url, 20, measure).join(''), url);
 });
 
-test('แผน/ผลรายไตรมาส: สะสม ค่าล่าสุด และช่องว่างไม่ใช่ศูนย์', () => {
-  const saving = M.newGoal({ text: 'ออม', targets: ['30,000', '30000', '30000', '30000'], actuals: ['30000', '0'] });
-  assert.deepEqual(M.yearTotals(saving), { target: 120000, actual: 30000, percent: 25 });
-  const weight = M.newGoal({ text: 'น้ำหนัก', mode: 'last', targets: ['65', '63', '61', '60'], actuals: ['66', '64'] });
-  assert.deepEqual(M.yearTotals(weight), { target: 60, actual: 64, percent: null });
-  assert.deepEqual(M.yearTotals(M.newGoal({ text: 'ว่าง' })), { target: null, actual: null, percent: null });
+test('แผน/ผลรายไตรมาส: สะสม ค่าล่าสุด ไม่เกิน และช่องว่างไม่ใช่ศูนย์', () => {
+  const totals = (fields) => M.yearTotals(M.newIndicator(fields));
+  assert.deepEqual(totals({ targets: ['30,000', '30000', '30000', '30000'], actuals: ['30000', '0'] }),
+    { target: 120000, actual: 30000, percent: 25, over: false });
+  assert.deepEqual(totals({ mode: 'last', targets: ['65', '63', '61', '60'], actuals: ['66', '64'] }),
+    { target: 60, actual: 64, percent: null, over: false });
+  assert.deepEqual(totals({}), { target: null, actual: null, percent: null, over: false });
+  assert.equal(totals({ mode: 'cap', targets: ['100', '100'], actuals: ['100', '100'] }).over, false);
+  assert.equal(totals({ mode: 'cap', targets: ['100', '100'], actuals: ['100', '101'] }).over, true);
+  assert.equal(totals({ mode: 'cap', targets: ['100', '100', '100', '100'], actuals: ['150'] }).over, true);
   assert.equal(M.toNumber('abc'), null);
+});
+
+test('ข้อมูลรุ่นแรกที่มีตัวชี้วัดเดียวไม่หายเมื่อเปลี่ยนเป็นหลายตัว', () => {
+  const old = { years: { 2570: { goals: [{ id: 'g1', text: 'ออม', indicator: 'เงิน', unit: 'บาท', mode: 'last', targets: ['1'], actuals: ['2'] }] } } };
+  const goal = M.normalizeState(old).years[2570].goals[0];
+  assert.equal(goal.indicators.length, 1);
+  const { name, unit, mode, targets, actuals } = goal.indicators[0];
+  assert.deepEqual([name, unit, mode, targets[0], actuals[0]], ['เงิน', 'บาท', 'last', '1', '2']);
+  goal.indicators.push(M.newIndicator({ name: 'สอง' }));
+  const again = M.normalizeState(JSON.parse(JSON.stringify({ years: { 2570: { goals: [goal] } } }))).years[2570].goals[0];
+  assert.deepEqual(again, goal);
+});
+
+test('บัญชีทรัพย์สิน: มูลค่าสุทธิ รายการใหม่กลางปี และงวดที่กรอกไม่ครบ', () => {
+  const entry = M.newYear(2570);
+  entry.assets = [
+    M.newAsset({ name: 'เงินฝาก', type: 'cash', values: ['10,000', '15000', '20000'] }),
+    M.newAsset({ name: 'กองทุน', type: 'fund', values: ['', '', '5000.50'] }),
+    M.newAsset({ name: 'หนี้', type: 'debt', values: ['3000', '2000', '1000'] }),
+    M.newAsset({ values: ['999'] }),
+  ];
+  const [opening, q1, q2, q3] = M.assetSummary(entry);
+  assert.deepEqual([opening.net, q1.net, q1.change], [7000, 13000, 6000]);
+  assert.deepEqual([q2.saving, q2.invest, q2.assets, q2.debt, q2.net, q2.change], [20000, 5000.5, 25000.5, 1000, 24000.5, 11000.5]);
+  assert.deepEqual(q3, { recorded: false, missing: 0, change: null });
+  entry.assets[0].values[3] = '21000';
+  assert.deepEqual(M.assetSummary(entry)[3], { recorded: false, missing: 2, change: null });
+  entry.assets.push(M.newAsset({ name: 'ลืมกรอก' }));
+  assert.equal(M.assetSummary(entry)[3].missing, 3);
+  assert.equal(M.assetSummary(entry)[1].recorded, true);
+});
+
+test('ยกบัญชีไปปีใหม่ใช้ยอดล่าสุด และไม่ยกรายการที่ปิดแล้ว', () => {
+  const entry = M.newYear(2570);
+  entry.assets = [
+    M.newAsset({ name: 'ก', type: 'gold', values: ['1', '2', '3'] }),
+    M.newAsset({ name: 'ปิดแล้ว', values: ['5', '0'] }),
+  ];
+  assert.deepEqual(M.carryAssets(entry).map((item) => [item.name, item.type, item.values]), [['ก', 'gold', ['3', '', '', '', '']]]);
+});
+
+test('ไฟล์ชุดเป้าหมายเพิ่มเฉพาะข้อใหม่ และไม่ทำให้เรื่องหลักเกิน 3', () => {
+  const entry = M.newYear(2570);
+  entry.goals = [M.newGoal({ text: 'ก', main: true, result: 'เดิม' }), M.newGoal({ text: 'ข', main: true })];
+  const added = M.mergeGoals(entry, ['ก', 'ค', 'ง'].map((text) => M.newGoal({ text, main: true })));
+  assert.equal(added, 2);
+  assert.deepEqual(entry.goals.map((goal) => [goal.text, goal.main]), [['ก', true], ['ข', true], ['ค', true], ['ง', false]]);
+  assert.equal(entry.goals[0].result, 'เดิม');
 });
 
 test('รายการค้างบันทึกเตือนเฉพาะไตรมาสและเดือนที่จบแล้ว', () => {
@@ -101,7 +153,10 @@ test('รายการค้างบันทึกเตือนเฉพ�
   entry.goals = [M.newGoal({ text: 'ก', main: true, targets: ['1', '1'] })];
   assert.deepEqual(texts(new Date(2027, 0, 5)), []);
   entry.rhythm.monthly[0] = 'x';
-  assert.deepEqual(texts(new Date(2027, 3, 1)), ['ไตรมาส 1 ยังไม่ได้บันทึกผล 1 ข้อ', 'ยังไม่ได้ทบทวนเดือนกุมภาพันธ์ มีนาคม']);
-  entry.goals[0].actuals[0] = '0';
-  assert.deepEqual(texts(new Date(2028, 0, 1)), ['ไตรมาส 2 ยังไม่ได้บันทึกผล 1 ข้อ']);
+  assert.deepEqual(texts(new Date(2027, 3, 1)), [
+    'ไตรมาส 1 ยังไม่ได้บันทึกผล 1 ตัวชี้วัด', 'ไตรมาส 1 ยังบันทึกบัญชีทรัพย์สินไม่ครบ', 'ยังไม่ได้ทบทวนเดือนกุมภาพันธ์ มีนาคม']);
+  entry.assets = [M.newAsset({ name: 'เงินฝาก', values: ['', '1'] })];
+  entry.goals[0].indicators[0].actuals[0] = '0';
+  assert.deepEqual(texts(new Date(2027, 3, 1)), ['ยังไม่ได้ทบทวนเดือนกุมภาพันธ์ มีนาคม']);
+  assert.deepEqual(texts(new Date(2028, 0, 1)), ['ไตรมาส 2 ยังไม่ได้บันทึกผล 1 ตัวชี้วัด']);
 });
