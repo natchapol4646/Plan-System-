@@ -166,3 +166,35 @@ test('รายการค้างบันทึกเตือนเฉพ�
   assert.deepEqual(texts(new Date(2027, 3, 1)), ['ยังไม่ได้ทบทวนเดือนกุมภาพันธ์ มีนาคม']);
   assert.deepEqual(texts(new Date(2028, 0, 1)), ['ไตรมาส 2 ยังไม่ได้บันทึกผล 1 ตัวชี้วัด']);
 });
+
+test('นำเข้ายอดจาก HMRO Wealth: จับคู่ของเดิม ไม่เพิ่มซ้ำ ไม่แตะงวดอื่น', () => {
+  const file = (values, asOf = '2027-03-31') => ({
+    kind: 'hmpms-assets', version: 1, as_of: asOf, notes: ['หมายเหตุ'],
+    items: [['deposit', 'deposit', 'เงินสดและเงินฝาก'], ['gold', 'other', 'ทองคำ'], ['debts', 'debtother', 'หนี้สินรวม']]
+      .map(([key, type, name], index) => ({ key, type, name, value: values[index] })),
+  });
+  const entry = M.newYear(2570);
+  entry.assets = [M.newAsset({ name: 'กรอกเอง', type: 'deposit', values: ['1', '2'] })];
+  assert.deepEqual(M.importWealth(entry, M.readWealth(file([100.5, 0, 40])).items, 1), { added: 2, updated: 0 });
+  assert.equal(M.assetSummary(entry)[1].net, 62.5);
+  entry.assets[1].name = 'เปลี่ยนชื่อเอง';
+  const saved = M.normalizeState(JSON.parse(JSON.stringify({ years: { 2570: entry } }))).years[2570];
+  assert.deepEqual(M.importWealth(saved, M.readWealth(file([200, 50, 0], '2027-06-30')).items, 2), { added: 1, updated: 2 });
+  assert.deepEqual(saved.assets.map((item) => [item.name, item.values.join()]), [
+    ['กรอกเอง', '1,2,,,'], ['เปลี่ยนชื่อเอง', ',100.5,200,,'], ['หนี้สินรวม', ',40,0,,'], ['ทองคำ', ',,50,,']]);
+  // ยกไปปีใหม่แล้วยังจับคู่ได้
+  const next = M.newYear(2571);
+  next.assets = M.carryAssets(saved);
+  assert.deepEqual(M.importWealth(next, M.readWealth(file([300, 60, 0])).items, 1), { added: 0, updated: 2 });
+});
+
+test('ไฟล์ HMRO Wealth ที่ผิดรูปแบบถูกปฏิเสธ และเดางวดจากวันที่', () => {
+  const good = { kind: 'hmpms-assets', version: 1, as_of: '2027-03-31', items: [{ key: 'a', type: 'deposit', name: 'ก', value: 1 }] };
+  assert.ok(M.readWealth(good));
+  const item = good.items[0];
+  [null, [], {}, { ...good, kind: 'goals' }, { ...good, version: 2 }, { ...good, as_of: 'x' }, { ...good, items: null },
+    { ...good, items: [{ ...item, value: '1' }] }, { ...good, items: [{ ...item, type: 'newdebt' }] }, { ...good, items: [null] }]
+    .forEach((bad) => assert.equal(M.readWealth(bad), null));
+  assert.deepEqual(['2026-12-29', '2027-01-05', '2027-03-31', '2027-04-02', '2027-06-30', '2027-09-30', '2027-12-31', '2028-06-30'].map((day) => M.nearestSlot(day, 2570)),
+    [0, 0, 1, 1, 2, 3, 4, null]);
+});

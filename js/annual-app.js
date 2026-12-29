@@ -296,6 +296,38 @@
     $('pull-assets').hidden = !pullable.length;
     $('pull-assets').textContent = `ยกรายการและยอดล่าสุดมาจากปี ${year - 1} (${pullable.length} รายการ)`;
     $('pull-assets').onclick = () => { assets.push(...pullable); touch(); renderAssets(); };
+    $('wealth-preview').hidden = true;
+  }
+
+  // ตรวจยอดจาก HMRO Wealth ก่อนลงบัญชี
+  function previewWealth({ asOf, items, notes }) {
+    const target = entry();
+    const near = M.nearestSlot(asOf, Number(current));
+    const shown = items.filter((item) => item.value || target.assets.some((asset) => asset.src === `wealth:${item.key}`));
+    const types = new Set(shown.map((item) => item.type));
+    const manual = target.assets.filter((asset) => !asset.src && asset.name.trim() && types.has(asset.type)).map((asset) => asset.name.trim());
+    if (manual.length) notes = [...notes, `มีรายการที่กรอกเองในหมวดเดียวกัน (${manual.join(', ')}) ถ้าเป็นเงินก้อนเดียวกันให้ลบออก ไม่อย่างนั้นยอดจะนับซ้ำ`];
+    if (near === null) notes = [...notes, `วันที่ในไฟล์ไม่ตรงกับงวดใดของปี ${current} ตรวจว่าเปิดถูกปี`];
+    const select = options(el('select', { 'aria-label': 'ลงยอดในงวด' }), [['', 'เลือกงวด'], ...SLOTS.map((label, slot) => [String(slot), label])], near ?? '');
+    const apply = el('button', {
+      type: 'button', className: 'button primary', textContent: 'ลงยอดในบัญชี', disabled: near === null || !shown.length,
+      onclick: () => {
+        const { added, updated } = M.importWealth(entry(), shown, Number(select.value));
+        touch();
+        renderAssets();
+        toast(`ลงยอด ${SLOTS[select.value]} แล้ว เพิ่ม ${added} อัปเดต ${updated} รายการ`);
+      },
+    });
+    select.onchange = () => { apply.disabled = !select.value || !shown.length; };
+    $('wealth-preview').replaceChildren(
+      el('h2', { textContent: `ยอดจาก HMRO Wealth ณ ${M.thaiDate(asOf)}` }),
+      el('dl', {}, ...shown.flatMap((item) => [el('dt', { textContent: item.name }), el('dd', { textContent: number(item.value) })])),
+      ...(shown.length ? notes : ['ไฟล์นี้ไม่มียอด']).map((text) => el('p', { className: 'hint', textContent: text })),
+      el('div', { className: 'row' }, select, apply, el('button', {
+        type: 'button', className: 'button', textContent: 'ยกเลิก', onclick: () => { $('wealth-preview').hidden = true; },
+      })));
+    $('wealth-preview').hidden = false;
+    $('wealth-preview').scrollIntoView({ block: 'nearest' });
   }
 
   function askYear() {
@@ -712,6 +744,14 @@
   });
   $('backup').addEventListener('click', () => {
     saveBlob(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }), 'เป้าหมายประจำปี-สำรอง.json');
+  });
+  $('wealth-file').addEventListener('change', async (event) => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file) return;
+    let data = null;
+    try { data = M.readWealth(JSON.parse(await file.text())); } catch { /* แจ้งด้านล่าง */ }
+    if (data) previewWealth(data); else toast('ไฟล์นี้ไม่ใช่ไฟล์ส่งออกจาก HMRO Wealth');
   });
   $('restore').addEventListener('change', async (event) => {
     const [file] = event.target.files;

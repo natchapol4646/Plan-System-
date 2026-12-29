@@ -62,6 +62,10 @@ main { padding-bottom:3.5rem }
 .grid tfoot .net th,.grid tfoot .net td { background:var(--mint) }
 #asset-table .number { min-width:5rem }
 #asset-table .total { font-size:.88rem }
+.wealth { margin-top:1rem; border:1px solid var(--teal); border-radius:4px; padding:1rem; max-width:34rem }
+.wealth h2 { margin-top:0 }
+.wealth dl { display:grid; grid-template-columns:1fr auto; gap:.25rem 1rem; margin:.6rem 0 }
+.wealth dd { margin:0; text-align:right; font-variant-numeric:tabular-nums }
 .grid th.date { min-width:5.6rem }
 .grid .part th { text-align:left; background:var(--deep); color:#fff; padding:.35rem .7rem }
 .grid .kind th { text-align:left; padding:.2rem .7rem }

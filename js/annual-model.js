@@ -118,6 +118,7 @@
       acquired: str(fields.acquired),
       values: [0, 1, 2, 3, 4].map((slot) => str(fields.values?.[slot])),
       note: str(fields.note),
+      src: str(fields.src), // รหัสหมวดจากระบบต้นทาง ใช้จับคู่ตอนนำเข้ารอบถัดไป
     };
   }
 
@@ -312,6 +313,42 @@
     }).filter((item) => toNumber(item.values[0]) !== 0);
   }
 
+  // ไฟล์ยอดรวมรายหมวดจาก HMRO Wealth (hmpms.py) คืน null ถ้าไม่ใช่ไฟล์ที่รู้จัก
+  function readWealth(raw) {
+    const asOf = str(raw?.as_of);
+    const valid = raw?.kind === 'hmpms-assets' && raw.version === 1 && /^\d{4}-\d{2}-\d{2}$/.test(asOf) && Array.isArray(raw.items)
+      && raw.items.every((item) => item && str(item.key) && str(item.name) && Object.hasOwn(ASSET_KIND, item.type) && Number.isFinite(item.value));
+    if (!valid) return null;
+    return { asOf, items: raw.items, notes: (Array.isArray(raw.notes) ? raw.notes : []).map(str).filter(Boolean) };
+  }
+
+  // งวดของปีนี้ที่วันสิ้นงวดใกล้วันที่ในไฟล์ที่สุด คืน null ถ้าไฟล์เป็นของปีอื่น
+  function nearestSlot(iso, year) {
+    const date = new Date(`${iso}T00:00:00`);
+    const gaps = [0, 1, 2, 3, 4].map((slot) => Math.abs(date - new Date(year - 543, slot * 3, 0)) / 86400000);
+    const slot = gaps.indexOf(Math.min(...gaps));
+    return gaps[slot] <= 46 ? slot : null;
+  }
+
+  // ลงยอดในงวดเดียว รายการที่เคยนำเข้าแล้วถูกอัปเดต ไม่เพิ่มซ้ำ และไม่แตะงวดอื่นหรือรายการที่กรอกเอง
+  function importWealth(entry, items, slot) {
+    const count = { added: 0, updated: 0 };
+    items.forEach((item) => {
+      const src = `wealth:${item.key}`;
+      const found = entry.assets.find((asset) => asset.src === src);
+      if (found) {
+        found.values[slot] = String(item.value);
+        count.updated += 1;
+      } else if (item.value) {
+        const added = newAsset({ name: item.name, type: item.type, note: 'จาก HMRO Wealth', src });
+        added.values[slot] = String(item.value);
+        entry.assets.push(added);
+        count.added += 1;
+      }
+    });
+    return count;
+  }
+
   // สิ่งที่ค้างบันทึก แสดงในหน้าเมนู
   function reminders(entry, today = new Date()) {
     const list = [];
@@ -450,7 +487,7 @@
 
   return {
     MONTHS, STATUSES, QUARTERS, AREAS, DECISIONS, CLEAR_ITEMS, MAX_MAIN, MODES, ASSET_GROUPS, DEFAULT_DOC, isYear, newGoal, newYear, normalizeState, normalizeDoc, mergeStates,
-    activeYears, summarize, toNumber, yearTotals, assetSummary, carryAssets, newAsset, newIndicator, mergeGoals, reminders,
+    activeYears, summarize, toNumber, yearTotals, assetSummary, carryAssets, readWealth, nearestSlot, importWealth, newAsset, newIndicator, mergeGoals, reminders,
     newLeftover, unfinishedAsLeftovers, orderedGoals, suggestedYear, thaiDate, fill, wrapText, readPlan,
   };
 });
