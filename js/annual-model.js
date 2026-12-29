@@ -41,17 +41,29 @@
 
   const MODES = { sum: 'สะสม', last: 'ค่าล่าสุด', cap: 'ไม่เกิน' };
 
-  // [ชื่อ, กลุ่ม]
-  const ASSET_TYPES = {
-    cash: ['เงินสด / เงินฝาก', 'saving'],
-    bond: ['สลากออมทรัพย์', 'saving'],
-    fund: ['กองทุนรวม', 'invest'],
-    stock: ['หุ้น', 'invest'],
-    gold: ['ทองคำ', 'invest'],
-    pension: ['กบข. / กองทุนเกษียณ', 'invest'],
-    other: ['ทรัพย์สินอื่น / ลูกหนี้', 'other'],
-    debt: ['หนี้สิน', 'debt'],
-  };
+  // หมวดเรียงตามแนวบัญชีแสดงรายการทรัพย์สินและหนี้สิน: [รหัส, ชื่อ, ตัวอย่างช่องรายละเอียด]
+  const ASSET_GROUPS = [
+    ['asset', 'ทรัพย์สิน', [
+      ['cashhand', 'เงินสด', 'ที่เก็บ'],
+      ['deposit', 'เงินฝาก', 'ธนาคาร / เลขบัญชี 4 ตัวท้าย'],
+      ['invest', 'เงินลงทุน', 'หุ้น กองทุน สลาก กบข.'],
+      ['loan', 'เงินให้กู้ยืม', 'ผู้กู้'],
+      ['land', 'ที่ดิน', 'ที่ตั้ง / เนื้อที่'],
+      ['building', 'โรงเรือนและสิ่งปลูกสร้าง', 'บ้าน ห้องชุด / ที่ตั้ง'],
+      ['vehicle', 'ยานพาหนะ', 'ยี่ห้อ รุ่น'],
+      ['right', 'สิทธิและสัมปทาน', 'กรมธรรม์ สมาชิก'],
+      ['other', 'ทรัพย์สินอื่น', 'ทองคำ เครื่องประดับ อุปกรณ์'],
+    ]],
+    ['debt', 'หนี้สิน', [
+      ['overdraft', 'เงินเบิกเกินบัญชี', 'ธนาคาร'],
+      ['bankloan', 'เงินกู้จากธนาคารและสถาบันการเงินอื่น', 'สถาบันการเงิน'],
+      ['bonded', 'หนี้สินที่มีหลักฐานเป็นหนังสือ', 'เจ้าหนี้'],
+      ['debtother', 'หนี้สินอื่น', 'บัตรเครดิต ผ่อนสินค้า'],
+    ]],
+  ];
+  const ASSET_KIND = Object.fromEntries(ASSET_GROUPS.flatMap(([kind, , types]) => types.map(([type]) => [type, kind])));
+  // ประเภทของรุ่นแรก
+  const OLD_ASSET_TYPES = { cash: 'deposit', bond: 'invest', fund: 'invest', stock: 'invest', pension: 'invest', gold: 'other', debt: 'debtother' };
 
   // {ปี} และ {วันที่} ถูกแทนค่าตอนแสดงผล ข้อความเดียวจึงใช้ได้ทุกปี
   const DEFAULT_DOC = {
@@ -97,10 +109,13 @@
 
   // values: ยอดยกมา แล้วตามด้วยยอดสิ้นไตรมาส 1–4 (หนี้สินกรอกเป็นจำนวนบวก)
   function newAsset(fields = {}) {
+    const type = Object.hasOwn(OLD_ASSET_TYPES, fields.type) ? OLD_ASSET_TYPES[fields.type] : fields.type;
     return {
       id: str(fields.id) || newId(),
       name: str(fields.name),
-      type: Object.hasOwn(ASSET_TYPES, fields.type) ? fields.type : 'cash',
+      type: Object.hasOwn(ASSET_KIND, type) ? type : 'other',
+      place: str(fields.place),
+      acquired: str(fields.acquired),
       values: [0, 1, 2, 3, 4].map((slot) => str(fields.values?.[slot])),
       note: str(fields.note),
     };
@@ -260,26 +275,26 @@
   // ช่องว่างก่อนยอดแรกของรายการ = ยังไม่มีรายการนั้น ช่องว่างหลังจากนั้น = ลืมกรอก จึงไม่สรุปยอดงวดนั้น
   function assetSummary(entry) {
     const items = entry.assets.filter((item) => item.name.trim())
-      .map((item) => ({ group: ASSET_TYPES[item.type][1], values: item.values.map(toNumber) }));
+      .map((item) => ({ type: item.type, values: item.values.map(toNumber) }));
     const filled = [0, 1, 2, 3, 4].filter((slot) => items.some((item) => item.values[slot] !== null));
     const latest = filled.length ? filled[filled.length - 1] : -1;
     const periods = [0, 1, 2, 3, 4].map((slot) => {
-      const sums = { saving: 0, invest: 0, other: 0, debt: 0 };
+      const sums = Object.fromEntries(Object.keys(ASSET_KIND).map((type) => [type, 0]));
       let missing = 0;
       items.forEach((item) => {
         const value = item.values[slot];
         const first = item.values.findIndex((amount) => amount !== null);
-        if (value !== null) sums[item.group] += value;
+        if (value !== null) sums[item.type] += value;
         else if (first === -1 ? slot === latest : first < slot) missing += 1;
       });
       if (!filled.includes(slot)) return { recorded: false, missing: 0, change: null };
       if (missing) return { recorded: false, missing, change: null };
       const round = (value) => Number(value.toFixed(2));
-      const assets = round(sums.saving + sums.invest + sums.other);
+      const total = (kind) => round(Object.keys(sums).reduce((sum, type) => sum + (ASSET_KIND[type] === kind ? sums[type] : 0), 0));
+      const byType = Object.fromEntries(Object.entries(sums).map(([type, value]) => [type, round(value)]));
       return {
-        recorded: true, missing: 0, change: null,
-        saving: round(sums.saving), invest: round(sums.invest), other: round(sums.other),
-        assets, debt: round(sums.debt), net: round(assets - sums.debt),
+        recorded: true, missing: 0, change: null, byType,
+        asset: total('asset'), debt: total('debt'), net: round(total('asset') - total('debt')),
       };
     });
     periods.forEach((period, slot) => {
@@ -293,7 +308,7 @@
   function carryAssets(previous) {
     return previous.assets.filter((item) => item.name.trim()).map((item) => {
       const amounts = item.values.filter((value) => toNumber(value) !== null);
-      return newAsset({ name: item.name, type: item.type, note: item.note, values: [amounts[amounts.length - 1] || ''] });
+      return newAsset({ ...item, id: '', values: [amounts[amounts.length - 1] || ''] });
     }).filter((item) => toNumber(item.values[0]) !== 0);
   }
 
@@ -434,7 +449,7 @@
   }
 
   return {
-    MONTHS, STATUSES, QUARTERS, AREAS, DECISIONS, CLEAR_ITEMS, MAX_MAIN, MODES, ASSET_TYPES, DEFAULT_DOC, isYear, newGoal, newYear, normalizeState, normalizeDoc, mergeStates,
+    MONTHS, STATUSES, QUARTERS, AREAS, DECISIONS, CLEAR_ITEMS, MAX_MAIN, MODES, ASSET_GROUPS, DEFAULT_DOC, isYear, newGoal, newYear, normalizeState, normalizeDoc, mergeStates,
     activeYears, summarize, toNumber, yearTotals, assetSummary, carryAssets, newAsset, newIndicator, mergeGoals, reminders,
     newLeftover, unfinishedAsLeftovers, orderedGoals, suggestedYear, thaiDate, fill, wrapText, readPlan,
   };

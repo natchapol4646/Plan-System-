@@ -13,3 +13,24 @@ nav > .sysbar { margin:-.8rem 0 .8rem }
   .sysbar strong { font-size:.8rem }
   .sysbar-links { margin:0 -.85rem }
 }
+
+.sysfoot { background:#fff; color:#1b3a63; border-top:3px solid #3c89e8; font-family:'Sarabun',sans-serif; font-size:.92rem; line-height:1.6 }
+.sysfoot p { margin:0 }
+.sysfoot a { color:#1f66b8; text-decoration:none }
+.sysfoot a:hover { text-decoration:underline }
+.sysfoot-main { display:flex; justify-content:space-between; align-items:center; gap:1.5rem 3rem; padding:1.6rem 0 }
+.sysfoot-owner { display:flex; align-items:center; gap:1.1rem }
+.sysfoot-owner img { width:74px; height:auto; flex:none }
+.sysfoot-owner strong { display:block; font-size:1.3rem; line-height:1.3 }
+.sysfoot-owner span { display:block; font-weight:600; font-size:.88rem }
+.sysfoot-owner p { margin-top:.4rem; color:#566373 }
+.sysfoot-side { text-align:right; color:#566373 }
+.sysfoot-links { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.2rem 1.4rem; font-weight:600 }
+.sysfoot-links + p { margin-top:.5rem }
+.sysfoot-legal { background:#1b3a63; color:#dbe7f6; font-size:.85rem; padding:.6rem 0 }
+.sysfoot-legal .wrap { display:flex; flex-wrap:wrap; gap:0 .8rem }
+@media(max-width:760px) {
+  .sysfoot-main { flex-direction:column; align-items:flex-start }
+  .sysfoot-side { text-align:left }
+  .sysfoot-links { justify-content:flex-start }
+}

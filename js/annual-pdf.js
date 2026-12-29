@@ -284,22 +284,40 @@ const AnnualPdf = (() => {
 
     const holdings = entry.assets.filter((item) => item.name.trim());
     if (options.includeAssets && holdings.length) {
-      const row = wideTable({
-        title: `บัญชีทรัพย์สิน พ.ศ. ${entry.year} (บาท)`,
-        columns: [24, 180, 128, 76, 76, 76, 76, 76, 80],
-        numeric: { first: 3, last: 7 },
-        headers: [[['ที่', 'รายการ', 'ประเภท', 'ยอดยกมา', 'สิ้น มี.ค.', 'สิ้น มิ.ย.', 'สิ้น ก.ย.', 'สิ้น ธ.ค.', 'หมายเหตุ']]],
-      });
-      holdings.forEach((item, index) => row([
-        String(index + 1), item.name.trim(), M.ASSET_TYPES[item.type][0],
-        ...item.values.map((value) => show(M.toNumber(value))), item.note.trim(),
-      ]));
+      const slots = ['ยอดยกมา', 'สิ้น มี.ค.', 'สิ้น มิ.ย.', 'สิ้น ก.ย.', 'สิ้น ธ.ค.'];
       const periods = M.assetSummary(entry);
-      [['รวมเงินออม', 'saving'], ['รวมเงินลงทุน', 'invest'], ['รวมทรัพย์สิน', 'assets'], ['รวมหนี้สิน', 'debt'],
-        ['มูลค่าสุทธิ', 'net'], ['เพิ่ม/ลดจากงวดก่อน', 'change']].forEach(([label, key]) => row(
-        [label, ...periods.map((period) => show(period.recorded ? period[key] : null)), ''],
-        { bold: true, spans: [3], fillColor: key === 'net' ? '#e3eefb' : '' },
-      ));
+      const sums = (read) => periods.map((period) => show(period.recorded ? read(period) : null));
+      const title = `บัญชีแสดงรายการทรัพย์สินและหนี้สิน พ.ศ. ${entry.year}`;
+      const summary = wideTable({
+        title,
+        columns: [32, 295, 93, 93, 93, 93, 93],
+        numeric: { first: 2, last: 6 },
+        headers: [[['ที่', 'รายการ (บาท)', ...slots]]],
+      });
+      const bold = (spans, fillColor = '') => ({ bold: true, spans, fillColor });
+      M.ASSET_GROUPS.forEach(([kind, label, types]) => {
+        summary([label], bold([7], '#e3eefb'));
+        types.forEach(([type, name], index) => summary([String(index + 1), name, ...sums((period) => period.byType[type])]));
+        summary([`รวม${label}`, ...sums((period) => period[kind])], bold([2]));
+      });
+      summary(['ทรัพย์สินสุทธิ (ทรัพย์สิน − หนี้สิน)', ...sums((period) => period.net)], bold([2], '#e3eefb'));
+      summary(['เพิ่ม/ลดจากงวดก่อน', ...sums((period) => period.change)], bold([2]));
+
+      const detail = wideTable({
+        title: `รายละเอียดประกอบ${title}`,
+        columns: [30, 132, 130, 64, 73, 73, 73, 73, 73, 71],
+        numeric: { first: 4, last: 8 },
+        headers: [[['ที่', 'รายการ', 'รายละเอียด', 'วันที่ได้มา', ...slots, 'หลักฐาน']]],
+      });
+      M.ASSET_GROUPS.forEach(([, label, types]) => types.forEach(([type, name], index) => {
+        const items = holdings.filter((item) => item.type === type);
+        if (!items.length) return;
+        detail([`${label} ${index + 1}. ${name}`], bold([10], '#e3eefb'));
+        items.forEach((item, order) => detail([
+          `${index + 1}.${order + 1}`, item.name.trim(), item.place.trim(), item.acquired.trim(),
+          ...item.values.map((value) => show(M.toNumber(value))), item.note.trim(),
+        ]));
+      }));
     }
 
     // ---------- บันทึกส่วนตัว (เลือกแนบ) ----------

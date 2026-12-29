@@ -38,7 +38,7 @@ button,input,textarea,select { font:inherit; color:inherit }
 .news li { padding:.5rem 0; border-top:1px solid var(--line) }
 .news a { color:var(--ink) }
 
-.credit { margin-top:3rem; padding:1.2rem 1rem; text-align:center; font-size:.9rem; color:#dbe7f6; background:var(--deep) }
+main { padding-bottom:3.5rem }
 
 .table-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:6px; background:#fff }
 .grid { border-collapse:collapse; width:100%; font-size:.9rem }
@@ -58,10 +58,17 @@ button,input,textarea,select { font:inherit; color:inherit }
 .grid td.name .small { display:block; padding:.1rem 0 }
 .with-remove { display:flex; align-items:center }
 .with-remove .icon { width:1.7rem; height:2rem; flex:none }
-.grid th.type { min-width:9.5rem }
 .grid tfoot th { text-align:right; background:#fff }
 .grid tfoot .net th,.grid tfoot .net td { background:var(--mint) }
-#asset-table .number { min-width:5.6rem }
+#asset-table .number { min-width:5rem }
+#asset-table .total { font-size:.88rem }
+.grid th.date { min-width:5.6rem }
+.grid .part th { text-align:left; background:var(--deep); color:#fff; padding:.35rem .7rem }
+.grid .kind th { text-align:left; padding:.2rem .7rem }
+.grid .kind th div { display:flex; justify-content:space-between; align-items:center; gap:1rem }
+.grid .kind td { background:var(--mint) }
+.grid .sum th { text-align:right }
+.grid .sum th,.grid .sum td { background:#fff; border-top:2px solid var(--deep) }
 [aria-invalid=true] { border-color:var(--coral) !important; background:#fdebe6 !important }
 
 section { padding:1.8rem 0 3rem }
@@ -144,6 +151,7 @@ code { background:var(--mint); padding:0 .3rem; border-radius:3px }
   .identity strong { font-size:1.05rem }
   .crest { width:46px }
   .three,.two { grid-template-columns:1fr }
+  .grid .kind th div { justify-content:flex-start }
   .areas { grid-template-columns:1fr 1fr }
   .areas div:nth-child(3) { border-left:0 }
   .areas div:nth-child(n+3) { border-top:1px solid var(--line) }

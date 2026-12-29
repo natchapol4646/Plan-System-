@@ -91,11 +91,11 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
   </section>
 
   <section id="assets">
-    <h1>บัญชีทรัพย์สิน ปี <span data-year></span></h1>
-    <p class="lead">กรอกยอดคงเหลือเป็นบาททุก 3 เดือน หนี้สินกรอกเป็นจำนวนบวก รายการที่ปิดแล้วใส่ 0</p>
+    <h1>บัญชีแสดงรายการทรัพย์สินและหนี้สิน ปี <span data-year></span></h1>
+    <p class="lead">กรอกมูลค่าเป็นบาททุก 3 เดือน หนี้สินกรอกเป็นจำนวนบวก รายการที่ขายหรือปิดแล้วใส่ 0</p>
     <div class="table-wrap"><table class="grid" id="asset-table"></table></div>
+    <p class="hint" id="asset-missing" role="status"></p>
     <div class="row">
-      <button type="button" class="button primary" id="add-asset">เพิ่มรายการ</button>
       <button type="button" class="button" id="pull-assets" hidden></button>
     </div>
   </section>
@@ -162,9 +162,8 @@ if (sessionStorage.getItem('hmro-5y-authenticated') !== 'true' && localStorage.g
     </div>
   </section>
 </main>
-<footer class="credit">HMRO PLAN MONITORING SYSTEM: HMPMS<br>
-พัฒนาโดยสำนักงานดิจิทัลราชสำนัก<br>
-Office of the Digital Affairs, HMRO ALL RIGHTS RESERVED</footer>
+<footer class="sysfoot" id="sysfoot"></footer>
+<script>HMPMS.footer()</script>
 
 <div class="toast" id="toast" role="status" hidden></div>
 

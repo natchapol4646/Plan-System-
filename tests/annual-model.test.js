@@ -112,14 +112,14 @@ test('ข้อมูลรุ่นแรกที่มีตัวชี้�
 test('บัญชีทรัพย์สิน: มูลค่าสุทธิ รายการใหม่กลางปี และงวดที่กรอกไม่ครบ', () => {
   const entry = M.newYear(2570);
   entry.assets = [
-    M.newAsset({ name: 'เงินฝาก', type: 'cash', values: ['10,000', '15000', '20000'] }),
-    M.newAsset({ name: 'กองทุน', type: 'fund', values: ['', '', '5000.50'] }),
-    M.newAsset({ name: 'หนี้', type: 'debt', values: ['3000', '2000', '1000'] }),
+    M.newAsset({ name: 'เงินฝาก', type: 'deposit', values: ['10,000', '15000', '20000'] }),
+    M.newAsset({ name: 'กองทุน', type: 'invest', values: ['', '', '5000.50'] }),
+    M.newAsset({ name: 'หนี้', type: 'bankloan', values: ['3000', '2000', '1000'] }),
     M.newAsset({ values: ['999'] }),
   ];
   const [opening, q1, q2, q3] = M.assetSummary(entry);
   assert.deepEqual([opening.net, q1.net, q1.change], [7000, 13000, 6000]);
-  assert.deepEqual([q2.saving, q2.invest, q2.assets, q2.debt, q2.net, q2.change], [20000, 5000.5, 25000.5, 1000, 24000.5, 11000.5]);
+  assert.deepEqual([q2.byType.deposit, q2.byType.invest, q2.asset, q2.debt, q2.net, q2.change], [20000, 5000.5, 25000.5, 1000, 24000.5, 11000.5]);
   assert.deepEqual(q3, { recorded: false, missing: 0, change: null });
   entry.assets[0].values[3] = '21000';
   assert.deepEqual(M.assetSummary(entry)[3], { recorded: false, missing: 2, change: null });
@@ -128,13 +128,19 @@ test('บัญชีทรัพย์สิน: มูลค่าสุทธ
   assert.equal(M.assetSummary(entry)[1].recorded, true);
 });
 
+test('หมวดบัญชีรุ่นแรกย้ายมาหมวดใหม่ครบ และหนี้ยังเป็นหนี้', () => {
+  const types = ['cash', 'bond', 'fund', 'stock', 'gold', 'pension', 'other', 'debt', 'constructor'].map((type) => M.newAsset({ type }).type);
+  assert.deepEqual(types, ['deposit', 'invest', 'invest', 'invest', 'other', 'invest', 'other', 'debtother', 'other']);
+  assert.deepEqual(M.ASSET_GROUPS.map(([kind, , list]) => [kind, list.length]), [['asset', 9], ['debt', 4]]);
+});
+
 test('ยกบัญชีไปปีใหม่ใช้ยอดล่าสุด และไม่ยกรายการที่ปิดแล้ว', () => {
   const entry = M.newYear(2570);
   entry.assets = [
-    M.newAsset({ name: 'ก', type: 'gold', values: ['1', '2', '3'] }),
+    M.newAsset({ name: 'ก', type: 'land', place: 'ที่ตั้ง', acquired: '2568', values: ['1', '2', '3'] }),
     M.newAsset({ name: 'ปิดแล้ว', values: ['5', '0'] }),
   ];
-  assert.deepEqual(M.carryAssets(entry).map((item) => [item.name, item.type, item.values]), [['ก', 'gold', ['3', '', '', '', '']]]);
+  assert.deepEqual(M.carryAssets(entry).map((item) => [item.name, item.type, item.place, item.acquired, item.values]), [['ก', 'land', 'ที่ตั้ง', '2568', ['3', '', '', '', '']]]);
 });
 
 test('ไฟล์ชุดเป้าหมายเพิ่มเฉพาะข้อใหม่ และไม่ทำให้เรื่องหลักเกิน 3', () => {

@@ -14,7 +14,7 @@
     ['close', 'ปิดปีเก่า', '3 คำถาม และตัดสินใจเรื่องที่ค้าง'],
     ['goals', 'บันทึกเป้าหมาย', 'เลือกเรื่องหลัก 2–3 เรื่อง และบันทึกสถานะ'],
     ['quarters', 'แผน/ผลรายไตรมาส', 'ตัวชี้วัด หน่วยนับ แผนและผลไตรมาส 1–4'],
-    ['assets', 'บัญชีทรัพย์สิน', 'ยอดเงินออม ลงทุน และหนี้สิน ทุก 3 เดือน'],
+    ['assets', 'บัญชีทรัพย์สิน', 'บัญชีแสดงรายการทรัพย์สินและหนี้สิน ทุก 3 เดือน'],
     ['rhythm', 'ทบทวนรายเดือน', 'นิสัยเดียวของมกราคม และบันทึกเดือนละครั้ง'],
     ['decree', 'ร่างพระบรมราชโองการ', 'แก้ข้อความประกาศและลงลายเซ็น'],
     ['export', 'ออกเอกสาร PDF', 'ฉบับประกาศ หรือฉบับแสดงผลการดำเนินงาน'],
@@ -218,61 +218,81 @@
   }
 
   // ---------- บัญชีทรัพย์สิน ----------
+  const SLOTS = ['ยอดยกมา', 'สิ้น มี.ค.', 'สิ้น มิ.ย.', 'สิ้น ก.ย.', 'สิ้น ธ.ค.'];
+
   function renderAssets() {
     const { assets } = entry();
     const year = Number(current);
-    const table = $('asset-table');
-    const head = el('thead', {}, el('tr', {},
-      ...[['รายการ', 'name'], ['ประเภท', 'type'], ['ยอดยกมา', ''], ['สิ้น มี.ค.', ''], ['สิ้น มิ.ย.', ''], ['สิ้น ก.ย.', ''], ['สิ้น ธ.ค.', ''], ['หมายเหตุ', 'text'], ['', 'n']]
-        .map(([text, className]) => el('th', { textContent: text, className }))));
-    const foot = el('tfoot');
+    const cells = []; // [ช่อง, งวด, วิธีอ่านค่า]
     const refresh = () => {
       const periods = M.assetSummary(entry());
-      const line = (label, key, className = '') => el('tr', { className },
-        el('th', { textContent: label, colSpan: 2 }),
-        ...periods.map((period) => {
-          const value = period.recorded ? period[key] : null;
-          const sign = key === 'change' && value > 0 ? '+' : '';
-          return el('td', { className: `total${key === 'change' && value < 0 ? ' is-over' : ''}`, textContent: `${sign}${number(value)}` });
-        }), el('td', { colSpan: 2 }));
-      foot.replaceChildren(
-        line('รวมเงินออม', 'saving'), line('รวมเงินลงทุน', 'invest'), line('รวมทรัพย์สิน', 'assets'),
-        line('รวมหนี้สิน', 'debt'), line('มูลค่าสุทธิ', 'net', 'net'), line('เพิ่ม/ลดจากงวดก่อน', 'change'),
-        ...(periods.some((period) => period.missing) ? [el('tr', {}, el('th', { textContent: 'ยังไม่ได้กรอก', colSpan: 2 }),
-          ...periods.map((period) => el('td', { className: 'total is-over', textContent: period.missing ? `${period.missing} รายการ` : '' })),
-          el('td', { colSpan: 2 }))] : []));
-    };
-    const body = el('tbody', {}, ...assets.map((item, index) => {
-      const field = (key, label) => el('input', {
-        value: item[key], 'aria-label': `${label} ${index + 1}`,
-        oninput: (event) => { item[key] = event.target.value; touch(); refresh(); },
+      cells.forEach(([cell, slot, read]) => {
+        const value = periods[slot].recorded ? read(periods[slot]) : null;
+        cell.textContent = number(value);
       });
-      return el('tr', {},
-        el('td', {}, field('name', 'รายการ')),
-        el('td', {}, options(el('select', {
-          'aria-label': `ประเภท ${index + 1}`,
-          onchange: (event) => { item.type = event.target.value; touch(); refresh(); },
-        }), Object.entries(M.ASSET_TYPES).map(([key, [label]]) => [key, label]), item.type)),
-        ...['ยอดยกมา', 'สิ้น มี.ค.', 'สิ้น มิ.ย.', 'สิ้น ก.ย.', 'สิ้น ธ.ค.'].map((label, slot) => el('td', {},
-          numberInput(item.values, slot, `${label} ${index + 1}`, refresh))),
-        el('td', {}, field('note', 'หมายเหตุ')),
+      $('asset-missing').textContent = periods.map((period, slot) => (period.missing ? `${SLOTS[slot]} ยังไม่ได้กรอก ${period.missing} รายการ` : ''))
+        .filter(Boolean).join(' · ');
+    };
+    const totals = (read) => SLOTS.map((_, slot) => {
+      const cell = el('td', { className: 'total' });
+      cells.push([cell, slot, read]);
+      return cell;
+    });
+    const itemRow = (item, order, hint) => {
+      const place = `${item.name.trim() || 'รายการใหม่'}`;
+      const field = (key, label, placeholder = '') => el('td', {}, el('input', {
+        value: item[key], 'aria-label': `${label} ${place}`, placeholder, data: { field: key },
+        oninput: (event) => { item[key] = event.target.value; touch(); refresh(); },
+      }));
+      return el('tr', { data: { id: item.id } },
+        el('td', { className: 'n', textContent: order }),
+        field('name', 'รายการ'), field('place', 'รายละเอียด', hint), field('acquired', 'วันที่ได้มา'),
+        ...SLOTS.map((label, slot) => el('td', {}, numberInput(item.values, slot, `${label} ${place}`, refresh))),
+        field('note', 'หลักฐาน/หมายเหตุ'),
         el('td', {}, el('button', {
-          type: 'button', className: 'icon', textContent: '✕', 'aria-label': `ลบรายการ ${index + 1}`,
+          type: 'button', className: 'icon', textContent: '✕', 'aria-label': `ลบ ${place}`,
           onclick: () => {
-            if ((item.name.trim() || item.values.some(Boolean)) && !confirm(`ลบ “${item.name.trim() || 'รายการนี้'}” ออกจากบัญชีปี ${year}?`)) return;
-            assets.splice(index, 1);
+            if ((item.name.trim() || item.values.some(Boolean)) && !confirm(`ลบ “${place}” ออกจากบัญชีปี ${year}?`)) return;
+            assets.splice(assets.indexOf(item), 1);
             touch();
             renderAssets();
           },
         })));
-    }));
-    if (!assets.length) body.append(el('tr', {}, el('td', { colSpan: 9, className: 'hint', textContent: 'ยังไม่มีรายการ' })));
+    };
+    const bodies = M.ASSET_GROUPS.map(([kind, title, types]) => el('tbody', {},
+      el('tr', { className: 'part' }, el('th', { colSpan: 11, textContent: title })),
+      ...types.flatMap(([type, label, hint], index) => [
+        el('tr', { className: 'kind' },
+          el('th', { colSpan: 4 }, el('div', {}, `${index + 1}. ${label}`, el('button', {
+            type: 'button', className: 'small', textContent: '+ เพิ่ม', 'aria-label': `เพิ่มรายการ ${label}`,
+            onclick: () => {
+              const item = M.newAsset({ type });
+              assets.push(item);
+              touch();
+              renderAssets();
+              $('asset-table').querySelector(`[data-id="${item.id}"] input`).focus();
+            },
+          }))),
+          ...totals((period) => period.byType[type]), el('td', { colSpan: 2 })),
+        ...assets.filter((item) => item.type === type).map((item, order) => itemRow(item, `${index + 1}.${order + 1}`, hint)),
+      ]),
+      el('tr', { className: 'sum' }, el('th', { colSpan: 4, textContent: `รวม${title}` }),
+        ...totals((period) => period[kind]), el('td', { colSpan: 2 }))));
+    $('asset-table').replaceChildren(
+      el('thead', {}, el('tr', {},
+        ...[['ที่', 'n'], ['รายการ', 'name'], ['รายละเอียด', 'text'], ['วันที่ได้มา', 'date'], ...SLOTS.map((label) => [label, '']), ['หลักฐาน/หมายเหตุ', 'text'], ['', 'n']]
+          .map(([text, className]) => el('th', { textContent: text, className })))),
+      ...bodies,
+      el('tfoot', {},
+        el('tr', { className: 'net' }, el('th', { colSpan: 4, textContent: 'ทรัพย์สินสุทธิ (ทรัพย์สิน − หนี้สิน)' }),
+          ...totals((period) => period.net), el('td', { colSpan: 2 })),
+        el('tr', {}, el('th', { colSpan: 4, textContent: 'เพิ่ม/ลดจากงวดก่อน' }),
+          ...totals((period) => period.change), el('td', { colSpan: 2 }))));
     refresh();
-    table.replaceChildren(head, body, foot);
 
     const previous = state.years[year - 1];
-    const known = new Set(assets.map((item) => item.name.trim()));
-    const pullable = previous && !previous.deleted ? M.carryAssets(previous).filter((item) => !known.has(item.name.trim())) : [];
+    const known = new Set(assets.map((item) => `${item.type} ${item.name.trim()}`));
+    const pullable = previous && !previous.deleted ? M.carryAssets(previous).filter((item) => !known.has(`${item.type} ${item.name.trim()}`)) : [];
     $('pull-assets').hidden = !pullable.length;
     $('pull-assets').textContent = `ยกรายการและยอดล่าสุดมาจากปี ${year - 1} (${pullable.length} รายการ)`;
     $('pull-assets').onclick = () => { assets.push(...pullable); touch(); renderAssets(); };
@@ -625,12 +645,6 @@
     touch();
     renderReset();
     $('leftovers').lastElementChild.querySelector('input').focus();
-  });
-  $('add-asset').addEventListener('click', () => {
-    entry().assets.push(M.newAsset());
-    touch();
-    renderAssets();
-    $('asset-table').querySelector('tbody tr:last-child input').focus();
   });
   $('save-template').addEventListener('click', () => {
     state.settings.template = { ...entry().doc };
