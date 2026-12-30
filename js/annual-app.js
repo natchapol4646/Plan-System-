@@ -240,16 +240,19 @@
     });
     const itemRow = (item, order, hint) => {
       const place = `${item.name.trim() || 'รายการใหม่'}`;
-      const field = (key, label, placeholder = '') => el('td', {}, el('input', {
+      const pulled = Boolean(item.src); // จาก HMRO Wealth: แก้ที่ต้นทางที่เดียว
+      const field = (key, label, placeholder = '') => (pulled ? el('td', { className: 'locked', textContent: item[key] }) : el('td', {}, el('input', {
         value: item[key], 'aria-label': `${label} ${place}`, placeholder, data: { field: key },
         oninput: (event) => { item[key] = event.target.value; touch(); refresh(); },
-      }));
+      })));
       return el('tr', { data: { id: item.id } },
         el('td', { className: 'n', textContent: order }),
         field('name', 'รายการ'), field('place', 'รายละเอียด', hint), field('acquired', 'วันที่ได้มา'),
-        ...SLOTS.map((label, slot) => el('td', {}, numberInput(item.values, slot, `${label} ${place}`, refresh))),
+        ...SLOTS.map((label, slot) => (item.locked.includes(slot)
+          ? el('td', { className: 'locked amount', textContent: number(M.toNumber(item.values[slot])) })
+          : el('td', {}, numberInput(item.values, slot, `${label} ${place}`, refresh)))),
         field('note', 'หลักฐาน/หมายเหตุ'),
-        el('td', {}, el('button', {
+        pulled ? el('td', { className: 'n', title: 'ล็อก: ดึงจาก Invest App แก้ที่นี่ไม่ได้', textContent: '🔒' }) : el('td', {}, el('button', {
           type: 'button', className: 'icon', textContent: '✕', 'aria-label': `ลบ ${place}`,
           onclick: () => {
             if ((item.name.trim() || item.values.some(Boolean)) && !confirm(`ลบ “${place}” ออกจากบัญชีปี ${year}?`)) return;

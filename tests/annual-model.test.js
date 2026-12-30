@@ -206,3 +206,20 @@ test('ยอดจากคลาวด์ลงตรงงวด: ยอดย
   assert.deepEqual(M.wealthPeriods(cloud, 2569).map(({ slot }) => slot), [3, 4]);
   assert.deepEqual(M.wealthPeriods({}, 2570), []);
 });
+
+test('ยอดที่ดึงมาถูกล็อกเฉพาะงวดที่ดึง และล็อกต่อเมื่อโหลดใหม่หรือยกไปปีใหม่', () => {
+  const entry = M.newYear(2570);
+  entry.assets = [M.newAsset({ name: 'กรอกเอง', values: ['1'], locked: [0] })];
+  const items = [{ key: 'deposit', type: 'deposit', name: 'เงินฝาก', value: 5 }];
+  M.importWealth(entry, items, 1);
+  M.importWealth(entry, items, 3);
+  M.importWealth(entry, items, 3);
+  const reload = (value) => M.normalizeState(JSON.parse(JSON.stringify({ years: { 2570: value } }))).years[2570];
+  assert.deepEqual(reload(entry).assets.map((item) => item.locked), [[], [1, 3]]);
+  assert.equal(entry.assets[1].note, 'ดึงจาก Invest App');
+  entry.assets[1].values[2] = '4'; // งวดที่ดึงขาดไป กรอกเองได้และไม่ถูกล็อก
+  assert.deepEqual(reload(entry).assets[1].locked, [1, 3]);
+  assert.deepEqual(M.carryAssets(entry).map((item) => [item.values[0], item.locked]), [['1', []], ['5', [0]]]);
+  // ข้อมูลที่ดึงไว้ก่อนมีการล็อก
+  assert.deepEqual(M.newAsset({ name: 'เดิม', src: 'wealth:gold', values: ['1', '', '2'] }).locked, [0, 2]);
+});

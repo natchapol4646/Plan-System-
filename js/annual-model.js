@@ -108,7 +108,14 @@
   }
 
   // values: ยอดยกมา แล้วตามด้วยยอดสิ้นไตรมาส 1–4 (หนี้สินกรอกเป็นจำนวนบวก)
+  const PULLED_NOTE = 'ดึงจาก Invest App';
+
   function newAsset(fields = {}) {
+    const values = [0, 1, 2, 3, 4].map((slot) => str(fields.values?.[slot]));
+    const src = str(fields.src);
+    // ข้อมูลที่ดึงมาก่อนมีการล็อก: ถือว่าทุกช่องที่มียอดมาจากระบบต้นทาง
+    const locked = !src ? [] : values.map((_, slot) => slot)
+      .filter((slot) => values[slot] && (Array.isArray(fields.locked) ? fields.locked.includes(slot) : true));
     const type = Object.hasOwn(OLD_ASSET_TYPES, fields.type) ? OLD_ASSET_TYPES[fields.type] : fields.type;
     return {
       id: str(fields.id) || newId(),
@@ -116,9 +123,10 @@
       type: Object.hasOwn(ASSET_KIND, type) ? type : 'other',
       place: str(fields.place),
       acquired: str(fields.acquired),
-      values: [0, 1, 2, 3, 4].map((slot) => str(fields.values?.[slot])),
+      values,
       note: str(fields.note),
-      src: str(fields.src), // รหัสหมวดจากระบบต้นทาง ใช้จับคู่ตอนนำเข้ารอบถัดไป
+      src, // รหัสหมวดจากระบบต้นทาง ใช้จับคู่ตอนนำเข้ารอบถัดไป
+      locked, // งวดที่ยอดมาจากระบบต้นทาง หน้าเว็บไม่ให้แก้
     };
   }
 
@@ -308,8 +316,8 @@
   // เริ่มบัญชีปีใหม่จากปีก่อน: ยอดล่าสุดของปีก่อนเป็นยอดยกมา รายการที่ปิดแล้ว (ยอด 0) ไม่ยกมา
   function carryAssets(previous) {
     return previous.assets.filter((item) => item.name.trim()).map((item) => {
-      const amounts = item.values.filter((value) => toNumber(value) !== null);
-      return newAsset({ ...item, id: '', values: [amounts[amounts.length - 1] || ''] });
+      const last = item.values.findLastIndex((value) => toNumber(value) !== null);
+      return newAsset({ ...item, id: '', values: [item.values[last] || ''], locked: item.locked.includes(last) ? [0] : [] });
     }).filter((item) => toNumber(item.values[0]) !== 0);
   }
 
@@ -347,10 +355,13 @@
       const found = entry.assets.find((asset) => asset.src === src);
       if (found) {
         found.values[slot] = String(item.value);
+        found.note = PULLED_NOTE;
+        if (!found.locked.includes(slot)) found.locked.push(slot);
         count.updated += 1;
       } else if (item.value) {
-        const added = newAsset({ name: item.name, type: item.type, note: 'จาก HMRO Wealth', src });
+        const added = newAsset({ name: item.name, type: item.type, note: PULLED_NOTE, src });
         added.values[slot] = String(item.value);
+        added.locked = [slot];
         entry.assets.push(added);
         count.added += 1;
       }
